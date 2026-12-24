@@ -1,0 +1,267 @@
+<div class="flex min-h-screen bg-[#f8f9fa] text-neutral-900">
+  <!-- Desktop Sidebar -->
+  <aside
+    class="hidden w-60 shrink-0 flex-col border-r border-neutral-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen"
+    aria-label="Primary navigation"
+  >
+    <div class="flex h-16 items-center gap-2.5 border-b border-neutral-100 px-5">
+      <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+        <mat-icon class="!h-5 !w-5 !text-[20px]">graphic_eq</mat-icon>
+      </div>
+      <span class="font-display text-lg font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0">
+        VoxLine
+      </span>
+    </div>
+
+    <nav class="flex-1 space-y-1 p-3">
+      @for (item of navItems; track item.id) {
+        <button
+          type="button"
+          (click)="selectView(item.id)"
+          class="flex w-full items-center justify-between gap-2 whitespace-nowrap rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
+          [class]="
+            activeView() === item.id
+              ? 'bg-neutral-100 text-neutral-900'
+              : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+          "
+          [attr.aria-current]="activeView() === item.id ? 'page' : null"
+        >
+          <span class="flex items-center gap-2.5">
+            <mat-icon class="!h-5 !w-5 !text-[20px]" [class]="activeView() === item.id ? 'text-emerald-600' : 'text-neutral-400'">
+              {{ item.icon }}
+            </mat-icon>
+            {{ item.label }}
+          </span>
+          @if (item.id === 'history' && store.history().length > 0) {
+            <span class="font-mono text-xs tabular-nums text-neutral-400">{{ store.history().length }}</span>
+          }
+          @if (item.id === 'dictionary' && store.dictionary().length > 0) {
+            <span class="font-mono text-xs tabular-nums text-neutral-400">{{ store.dictionary().length }}</span>
+          }
+        </button>
+      }
+    </nav>
+
+    <div class="border-t border-neutral-100 px-5 py-4 text-xs text-neutral-500">
+      <p class="font-medium text-neutral-700">Local &amp; unlimited</p>
+      <p class="mt-0.5 tabular-nums">{{ totalWordsSaved() }} words saved · $0 cost</p>
+    </div>
+  </aside>
+
+  <!-- Mobile Navigation Drawer -->
+  @if (mobileMenuOpen()) {
+    <div class="fixed inset-0 z-40 flex lg:hidden">
+      <div
+        class="fixed inset-0 bg-neutral-900/30"
+        (click)="mobileMenuOpen.set(false)"
+        aria-hidden="true"
+      ></div>
+      <aside class="relative z-50 flex w-64 max-w-[80vw] flex-col bg-white shadow-lg" aria-label="Mobile navigation">
+        <div class="flex h-14 items-center justify-between border-b border-neutral-100 px-4">
+          <span class="font-display text-base font-bold text-neutral-900">VoxLine</span>
+          <button
+            type="button"
+            (click)="mobileMenuOpen.set(false)"
+            class="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-600 hover:bg-neutral-100"
+            aria-label="Close navigation menu"
+          >
+            <mat-icon class="!h-5 !w-5 !text-[20px]">close</mat-icon>
+          </button>
+        </div>
+        <nav class="flex-1 space-y-1 p-3">
+          @for (item of navItems; track item.id) {
+            <button
+              type="button"
+              (click)="selectView(item.id)"
+              class="flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3 py-3 text-sm font-medium transition-colors"
+              [class]="
+                activeView() === item.id
+                  ? 'bg-neutral-100 text-neutral-900'
+                  : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+              "
+            >
+              <mat-icon class="!h-5 !w-5 !text-[20px]" [class]="activeView() === item.id ? 'text-emerald-600' : 'text-neutral-400'">
+                {{ item.icon }}
+              </mat-icon>
+              {{ item.label }}
+            </button>
+          }
+        </nav>
+      </aside>
+    </div>
+  }
+
+  <!-- Main Workspace Column -->
+  <div class="flex min-w-0 flex-1 flex-col">
+    <!-- Single-row Top Header -->
+    <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-neutral-200 bg-white/95 px-4 backdrop-blur-sm sm:h-16 sm:px-8">
+      <div class="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          (click)="mobileMenuOpen.set(true)"
+          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-700 hover:bg-neutral-100 lg:hidden"
+          aria-label="Open navigation menu"
+        >
+          <mat-icon class="!h-5 !w-5 !text-[22px]">menu</mat-icon>
+        </button>
+
+        <h1 class="truncate font-display text-base font-semibold text-neutral-900 sm:text-lg">
+          {{ currentTitle() }}
+        </h1>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-2.5">
+        <label for="speech-lang-select" class="sr-only">Dictation language</label>
+        <select
+          id="speech-lang-select"
+          [value]="store.settings().language"
+          (change)="onLanguageChange($event)"
+          class="h-9 max-w-[126px] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus:border-emerald-500 focus:outline-none sm:max-w-none sm:px-2.5"
+          aria-label="Dictation language"
+        >
+          @for (lang of languages; track lang.code) {
+            <option [value]="lang.code">{{ lang.label }}</option>
+          }
+        </select>
+
+        <button
+          type="button"
+          (click)="toggleFloatingWidget()"
+          class="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors sm:inline-flex"
+          [class]="
+            floating.isFloatingOpen()
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+          "
+          [attr.aria-pressed]="floating.isFloatingOpen()"
+          aria-label="Open floating mini widget"
+        >
+          <mat-icon class="!h-4 !w-4 !text-[16px]">picture_in_picture_alt</mat-icon>
+          <span>{{ floating.isFloatingOpen() ? 'Floating' : 'Float' }}</span>
+        </button>
+
+        @if (activeView() !== 'dictate' || speech.isListening()) {
+          <button
+            type="button"
+            (click)="toggleMic()"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-xs font-medium text-white transition-colors"
+            [class]="
+              speech.isListening()
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-neutral-900 hover:bg-neutral-800'
+            "
+          >
+            <mat-icon class="!h-4 !w-4 !text-[16px]">
+              {{ speech.isListening() ? 'stop' : 'mic' }}
+            </mat-icon>
+            <span class="hidden sm:inline">{{ speech.isListening() ? 'Stop' : 'Dictate' }}</span>
+          </button>
+        }
+      </div>
+    </header>
+
+    <!-- Scrollable Main Viewport -->
+    <main class="flex-1 px-4 pt-6 sm:px-8 sm:pt-8">
+      @switch (activeView()) {
+        @case ('dictate') {
+          <app-dictate-view
+            [rawText]="rawText()"
+            (rawTextChange)="rawText.set($event)"
+            (toggleMic)="toggleMic()"
+            (notify)="showToast($event)"
+          />
+        }
+        @case ('history') {
+          <app-history-view
+            (restore)="onRestoreEntry($event)"
+            (notify)="showToast($event)"
+          />
+        }
+        @case ('dictionary') {
+          <app-dictionary-view
+            (notify)="showToast($event)"
+          />
+        }
+        @case ('architecture') {
+          <app-architecture-view
+            (goDictate)="selectView('dictate')"
+          />
+        }
+      }
+    </main>
+  </div>
+
+  <!-- Compact In-App Floating Bar (fallback when browser lacks Document PiP) -->
+  @if (floating.isCompactFallback()) {
+    <div
+      data-testid="compact-float-bar"
+      class="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col gap-2 rounded-2xl border border-neutral-200 bg-white p-3.5 shadow-lg"
+    >
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-semibold" [class]="speech.isListening() ? 'text-red-600' : 'text-emerald-700'">
+          {{ speech.isListening() ? 'Listening...' : 'VoxLine ready' }}
+        </span>
+        <div class="flex items-center gap-2 font-mono text-[11px] text-neutral-500 tabular-nums">
+          <span>{{ activeModeLabel() }}</span>
+          <span aria-hidden="true">·</span>
+          <span>{{ cleanedSnapshot().stats.cleanWordCount }} words</span>
+          <button
+            type="button"
+            (click)="floating.close()"
+            class="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+            aria-label="Close floating bar"
+          >
+            <mat-icon class="!h-4 !w-4 !text-[16px]">close</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <p class="max-h-16 overflow-y-auto rounded-lg bg-neutral-50 px-2.5 py-1.5 text-xs leading-relaxed text-neutral-700">
+        @if (cleanedSnapshot().cleaned) {
+          {{ cleanedSnapshot().cleaned }}
+        } @else {
+          Press Alt+Space or tap Speak. Text auto-copies on stop.
+        }
+      </p>
+
+      <div class="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          (click)="clearCurrentText()"
+          class="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          (click)="copyCurrentCleaned()"
+          [disabled]="!cleanedSnapshot().cleaned"
+          class="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-40"
+        >
+          Copy
+        </button>
+        <button
+          type="button"
+          (click)="toggleMic()"
+          class="inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-medium text-white"
+          [class]="speech.isListening() ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'"
+        >
+          <mat-icon class="!h-3.5 !w-3.5 !text-[15px]">{{ speech.isListening() ? 'stop' : 'mic' }}</mat-icon>
+          {{ speech.isListening() ? 'Stop' : 'Speak' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Quiet Action Toast -->
+  @if (toastMessage(); as msg) {
+    <div
+      role="status"
+      aria-live="polite"
+      class="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-xs font-medium text-white shadow-md"
+    >
+      <mat-icon class="!h-4 !w-4 !text-[16px] text-emerald-400">check_circle</mat-icon>
+      <span>{{ msg }}</span>
+    </div>
+  }
+</div>

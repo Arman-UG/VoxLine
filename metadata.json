@@ -1,0 +1,6 @@
+{
+  "name": "VoxLine",
+  "description": "Zero-cost voice dictation studio with instant cleanup, smart formatting, personal dictionary, and local history.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
