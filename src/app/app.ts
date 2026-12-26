@@ -184,6 +184,8 @@ export class App {
         onToggleMic: () => this.toggleMic(),
         onCopy: () => void this.copyCurrentCleaned(),
         onClear: () => this.clearCurrentText(),
+        onKeydown: (e: KeyboardEvent) => this.onWindowKeydown(e),
+        onKeyup: (e: KeyboardEvent) => this.onWindowKeyup(e),
       }
     );
 

@@ -369,6 +369,20 @@ import { WaveformCanvas } from './waveform-canvas';
               />
             </label>
           </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50/80 px-3.5 py-2.5">
+            <p class="text-xs leading-relaxed text-neutral-600">
+              Want global <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt</kbd> (hold) &amp; <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt+Space</kbd> (continuous) in any Windows app?
+            </p>
+            <a
+              href="/downloads/VoxLineHotkey.ahk"
+              download="VoxLineHotkey.ahk"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:border-neutral-400 hover:bg-neutral-50"
+            >
+              <mat-icon class="!h-4 !w-4 !text-[16px] text-emerald-700">keyboard</mat-icon>
+              Get Windows Hotkey (.ahk)
+            </a>
+          </div>
         </div>
 
         <div class="rounded-xl border border-neutral-200 bg-white p-6">

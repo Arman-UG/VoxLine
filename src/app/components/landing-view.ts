@@ -302,7 +302,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                   Tap or Push-to-Talk, auto-copy, history search &amp; JSON backup
                 </h3>
                 <p class="mt-2.5 max-w-xl text-sm leading-relaxed text-neutral-600">
-                  Toggle dictation hands-free with <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Alt+Space</kbd>, or switch on <strong>Push to talk</strong> to hold while speaking and release to auto-stop and copy. Search past transcripts by keyword or mode, restore any entry to the editor, export <span class="font-mono text-xs">.txt</span> files, and back up your entire dictionary and history as JSON.
+                  Toggle dictation inside the app with <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Alt+Space</kbd> (tap or <strong>Push to talk</strong>), or download the free Windows helper for global <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt</kbd> (hold) and <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt+Space</kbd> (continuous) from any app. Search history, export <span class="font-mono text-xs">.txt</span>, and back up as JSON.
                 </p>
               </article>
             </div>
@@ -402,7 +402,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                 <div>
                   <h3 class="font-display text-base font-semibold text-neutral-900">Copy &amp; paste, not OS-level auto-typing</h3>
                   <p class="mt-1.5 text-sm leading-relaxed text-neutral-600">
-                    Because web apps run inside a browser sandbox, VoxLine cannot inject keystrokes into other desktop windows directly. Instead, it auto-copies your cleaned text on stop so you simply press <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Ctrl+V</kbd> / <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Cmd+V</kbd>. Use <strong>Float</strong> to keep it visible on top.
+                    On its own, a browser tab cannot inject keystrokes into other desktop windows — it auto-copies cleaned text so you press <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Ctrl+V</kbd> / <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Cmd+V</kbd>. On Windows, grab our optional <strong>AutoHotkey v2 helper</strong> below for global <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Win+Alt</kbd> / <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[11px]">Win+Alt+Space</kbd> auto-paste.
                   </p>
                 </div>
               </div>
@@ -453,6 +453,43 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                 </p>
               </li>
             </ol>
+
+            <!-- Optional Windows Global Hotkeys Card -->
+            <div class="mt-8 rounded-2xl border border-neutral-200 bg-white p-6">
+              <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="min-w-0">
+                  <p class="font-mono text-xs font-medium text-emerald-700">Optional · Windows global hotkeys</p>
+                  <h3 class="mt-1 font-display text-lg font-semibold text-neutral-900">
+                    Speak from any app with Win+Alt &amp; Win+Alt+Space
+                  </h3>
+                  <p class="mt-1.5 text-sm leading-relaxed text-neutral-600">
+                    Run our tiny AutoHotkey v2 helper alongside VoxLine (leave <strong>Push to talk</strong> off inside the studio):
+                  </p>
+                  <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs text-neutral-700">
+                    <span>
+                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-900">Win+Alt</kbd>
+                      <span class="ml-1.5">Hold to speak, release to auto-paste</span>
+                    </span>
+                    <span>
+                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-900">Win+Alt+Space</kbd>
+                      <span class="ml-1.5">Continuous hands-free toggle</span>
+                    </span>
+                  </div>
+                </div>
+
+                <a
+                  href="/downloads/VoxLineHotkey.ahk"
+                  download="VoxLineHotkey.ahk"
+                  class="inline-flex h-11 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-neutral-300 bg-neutral-900 px-5 text-sm font-medium text-white transition-colors hover:bg-neutral-800"
+                >
+                  <mat-icon class="!h-5 !w-5 !text-[20px]">keyboard</mat-icon>
+                  Download Hotkey (.ahk)
+                </a>
+              </div>
+              <p class="mt-4 border-t border-neutral-100 pt-3 text-xs text-neutral-500">
+                Requires free <strong>AutoHotkey v2</strong> from <span class="font-mono">autohotkey.com</span>. Double-click <span class="font-mono">VoxLineHotkey.ahk</span> to start; right-click its tray icon to exit.
+              </p>
+            </div>
 
             <div class="mt-14 divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white">
               <details class="group p-5">
@@ -606,6 +643,24 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                   <p class="mt-1 text-xs leading-relaxed text-neutral-600">
                     A lightweight <span class="font-mono">VoxLine.exe</span> launcher can be built directly from this repo's <span class="font-mono">desktop/</span> folder via GitHub Actions (<strong>Actions → Build Windows EXE → Run workflow</strong>) or PowerShell (<span class="font-mono">desktop/build-exe.ps1</span>). Unsigned builds show SmartScreen (<strong>More info → Run anyway</strong>).
                   </p>
+                </div>
+                <div class="rounded-xl border border-neutral-200 bg-white p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p class="font-semibold text-neutral-900">Global Windows Hotkeys (.ahk)</p>
+                      <p class="mt-1 text-xs leading-relaxed text-neutral-600">
+                        Use <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[10px]">Win+Alt</kbd> (hold) or <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1 py-0.5 font-mono text-[10px]">Win+Alt+Space</kbd> (continuous) from any Windows app with free AutoHotkey v2.
+                      </p>
+                    </div>
+                    <a
+                      href="/downloads/VoxLineHotkey.ahk"
+                      download="VoxLineHotkey.ahk"
+                      class="mt-1 inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-neutral-900 px-3 text-xs font-medium text-white hover:bg-neutral-800"
+                    >
+                      <mat-icon class="!h-4 !w-4 !text-[16px]">download</mat-icon>
+                      Download .ahk
+                    </a>
+                  </div>
                 </div>
               }
             </div>

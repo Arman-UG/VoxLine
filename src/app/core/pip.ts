@@ -16,6 +16,8 @@ export interface FloatingWidgetCallbacks {
   onToggleMic: () => void;
   onCopy: () => void;
   onClear: () => void;
+  onKeydown?: (event: KeyboardEvent) => void;
+  onKeyup?: (event: KeyboardEvent) => void;
 }
 
 export interface FloatingWidgetState {
@@ -71,6 +73,14 @@ export class FloatingWidget {
       const win = await pip.requestWindow({ width: 360, height: 220 });
       this.pipWindow = win;
       this.buildPipDocument(win, state, callbacks);
+      if (callbacks.onKeydown) {
+        const kd = callbacks.onKeydown;
+        win.addEventListener('keydown', (e: KeyboardEvent) => kd(e));
+      }
+      if (callbacks.onKeyup) {
+        const ku = callbacks.onKeyup;
+        win.addEventListener('keyup', (e: KeyboardEvent) => ku(e));
+      }
       win.addEventListener('pagehide', () => {
         this.clearRefs();
         this.isFloatingOpen.set(false);

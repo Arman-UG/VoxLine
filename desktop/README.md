@@ -36,3 +36,12 @@ Before building, update `DefaultAppUrl` in `desktop/VoxLineLauncher.cs` if you m
 ## Windows SmartScreen Notice
 
 Unsigned `.exe` binaries trigger Windows SmartScreen (*"Windows protected your PC"*) on first launch. Users can click **More info → Run anyway**, verify the SHA-256 checksum from `VoxLine.exe.sha256`, or install the web app straight from Chrome/Edge using **Install on Laptop** with zero security warnings.
+
+## Global Hotkeys (`Win+Alt` & `Win+Alt+Space`)
+
+Download **`public/downloads/VoxLineHotkey.ahk`** (also served from `/downloads/VoxLineHotkey.ahk` on the website) and run it with free **AutoHotkey v2**:
+
+- **`Win + Alt`**: Hold to speak from any Windows app, release to stop and auto-paste.
+- **`Win + Alt + Space`**: Continuous hands-free toggle (press once to talk, press again to stop and auto-paste). Tapping `Space` while holding `Win+Alt` also locks continuous mode.
+
+Leave **Push to talk** turned off inside VoxLine Studio when using the helper so both hold and continuous modes work cleanly.
