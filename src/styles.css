@@ -73,3 +73,20 @@ textarea:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
   background: #9ca3af;
 }
+
+@keyframes vox-pill-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.vox-pill-bar {
+  transform-origin: center;
+  animation: vox-pill-wave 0.9s ease-in-out infinite;
+}
+

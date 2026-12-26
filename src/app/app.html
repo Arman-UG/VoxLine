@@ -179,7 +179,7 @@
     </header>
 
     <!-- Scrollable Main Viewport -->
-    <main class="flex-1 px-4 pt-6 sm:px-8 sm:pt-8">
+    <main class="flex-1 px-4 pb-20 pt-6 sm:px-8 sm:pt-8">
       @switch (activeView()) {
         @case ('dictate') {
           <app-dictate-view
@@ -209,65 +209,71 @@
     </main>
   </div>
 
-  <!-- Compact In-App Floating Bar (fallback when browser lacks Document PiP) -->
-  @if (floating.isCompactFallback()) {
+  <!-- Sleek Minimal Dark Floating Pill (matches reference capsule; click to dictate, hover for actions) -->
+  @if (!floating.isFloatingOpen() || floating.isCompactFallback()) {
     <div
       data-testid="compact-float-bar"
-      class="fixed bottom-5 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 flex-col gap-2 rounded-2xl border border-neutral-200 bg-white p-3.5 shadow-lg"
+      class="group fixed bottom-3.5 left-1/2 z-40 flex -translate-x-1/2 items-center lg:left-[calc(50%+7.5rem)]"
     >
-      <div class="flex items-center justify-between gap-2 text-xs">
-        <span class="font-semibold" [class]="speech.isListening() ? 'text-red-600' : 'text-emerald-700'">
-          {{ speech.isListening() ? 'Listening...' : 'VoxLine ready' }}
-        </span>
-        <div class="flex items-center gap-2 font-mono text-[11px] text-neutral-500 tabular-nums">
-          <span>{{ activeModeLabel() }}</span>
-          <span aria-hidden="true">·</span>
-          <span>{{ cleanedSnapshot().stats.cleanWordCount }} words</span>
-          <button
-            type="button"
-            (click)="floating.close()"
-            class="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-            aria-label="Close floating bar"
-          >
-            <mat-icon class="!h-4 !w-4 !text-[16px]">close</mat-icon>
-          </button>
-        </div>
-      </div>
-
-      <p class="max-h-16 overflow-y-auto rounded-lg bg-neutral-50 px-2.5 py-1.5 text-xs leading-relaxed text-neutral-700">
-        @if (cleanedSnapshot().cleaned) {
-          {{ cleanedSnapshot().cleaned }}
-        } @else {
-          Press Alt+Space or tap Speak. Text auto-copies on stop.
-        }
-      </p>
-
-      <div class="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          (click)="clearCurrentText()"
-          class="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-        >
-          Clear
-        </button>
+      @if (cleanedSnapshot().cleaned) {
         <button
           type="button"
           (click)="copyCurrentCleaned()"
-          [disabled]="!cleanedSnapshot().cleaned"
-          class="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-40"
+          aria-label="Copy cleaned text"
+          title="Copy cleaned text"
+          class="absolute -left-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300/80 bg-white/95 text-neutral-700 opacity-0 shadow-sm backdrop-blur-sm transition-all duration-150 hover:bg-neutral-100 focus-visible:opacity-100 group-hover:opacity-100"
         >
-          Copy
+          <mat-icon class="!h-4 !w-4 !text-[16px]">content_copy</mat-icon>
         </button>
-        <button
-          type="button"
-          (click)="toggleMic()"
-          class="inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-medium text-white"
-          [class]="speech.isListening() ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'"
+      }
+
+      <button
+        type="button"
+        data-testid="floating-pill-btn"
+        (click)="toggleMic()"
+        [attr.aria-label]="speech.isListening() ? 'Stop dictation' : 'Start dictation'"
+        [title]="speech.isListening() ? 'Listening — click to stop & copy' : 'Click or press Alt+Space to speak'"
+        class="inline-flex items-center justify-center gap-1 rounded-full bg-[#09090b] px-4 shadow-[0_0_0_1px_rgba(0,0,0,0.65),0_6px_18px_rgba(0,0,0,0.28)] transition-all duration-200 border-[1.5px]"
+        [class.h-9]="speech.isListening()"
+        [class.min-w-[136px]]="speech.isListening()"
+        [class.border-emerald-500]="speech.isListening()"
+        [class.ring-4]="speech.isListening()"
+        [class.ring-emerald-500/20]="speech.isListening()"
+        [class.h-7]="!speech.isListening()"
+        [class.min-w-[96px]]="!speech.isListening()"
+        [class.border-white/40]="!speech.isListening()"
+        [class.hover:h-8]="!speech.isListening()"
+        [class.hover:border-white/75]="!speech.isListening()"
+        [class.hover:bg-[#111114]]="!speech.isListening()"
+      >
+        <span
+          class="inline-flex h-4 items-center gap-[4px] transition-opacity duration-200"
+          [class.opacity-100]="speech.isListening()"
+          [class.opacity-0]="!speech.isListening()"
+          [class.group-hover:opacity-80]="!speech.isListening()"
+          aria-hidden="true"
         >
-          <mat-icon class="!h-3.5 !w-3.5 !text-[15px]">{{ speech.isListening() ? 'stop' : 'mic' }}</mat-icon>
-          {{ speech.isListening() ? 'Stop' : 'Speak' }}
-        </button>
-      </div>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 0ms"></span>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 120ms"></span>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 240ms"></span>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 80ms"></span>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 200ms"></span>
+          <span class="w-[2.5px] rounded-full transition-all" [class.h-3.5]="speech.isListening()" [class.vox-pill-bar]="speech.isListening()" [class.bg-emerald-400]="speech.isListening()" [class.h-1]="!speech.isListening()" [class.bg-zinc-200]="!speech.isListening()" style="animation-delay: 150ms"></span>
+        </span>
+        @if (speech.isListening()) {
+          <span class="ml-1.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-200">{{ pillElapsed() }}</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        (click)="toggleFloatingWidget()"
+        aria-label="Pop out floating pill above other apps"
+        title="Pop out pill above other apps"
+        class="absolute -right-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-neutral-300/80 bg-white/95 text-neutral-700 opacity-0 shadow-sm backdrop-blur-sm transition-all duration-150 hover:bg-neutral-100 focus-visible:opacity-100 group-hover:opacity-100"
+      >
+        <mat-icon class="!h-4 !w-4 !text-[16px]">picture_in_picture_alt</mat-icon>
+      </button>
     </div>
   }
 
