@@ -1,16 +1,26 @@
+@if (pageMode() === 'landing') {
+  <app-landing-view (launchStudio)="openStudio()" />
+} @else {
 <div class="flex min-h-screen bg-[#f8f9fa] text-neutral-900">
   <!-- Desktop Sidebar -->
   <aside
     class="hidden w-60 shrink-0 flex-col border-r border-neutral-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen"
     aria-label="Primary navigation"
   >
-    <div class="flex h-16 items-center gap-2.5 border-b border-neutral-100 px-5">
-      <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
-        <mat-icon class="!h-5 !w-5 !text-[20px]">graphic_eq</mat-icon>
-      </div>
-      <span class="font-display text-lg font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0">
-        VoxLine
-      </span>
+    <div class="flex h-16 items-center justify-between gap-2 border-b border-neutral-100 px-5">
+      <button
+        type="button"
+        (click)="openLanding()"
+        class="flex items-center gap-2.5 text-left"
+        aria-label="Return to VoxLine home page"
+      >
+        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+          <mat-icon class="!h-5 !w-5 !text-[20px]">graphic_eq</mat-icon>
+        </div>
+        <span class="font-display text-lg font-bold tracking-tight text-neutral-900 whitespace-nowrap shrink-0">
+          VoxLine
+        </span>
+      </button>
     </div>
 
     <nav class="flex-1 space-y-1 p-3">
@@ -45,6 +55,14 @@
     <div class="border-t border-neutral-100 px-5 py-4 text-xs text-neutral-500">
       <p class="font-medium text-neutral-700">Local &amp; unlimited</p>
       <p class="mt-0.5 tabular-nums">{{ totalWordsSaved() }} words saved · $0 cost</p>
+      <button
+        type="button"
+        (click)="openLanding()"
+        class="mt-2.5 inline-flex items-center gap-1 font-medium text-neutral-600 hover:text-neutral-900"
+      >
+        <mat-icon class="!h-3.5 !w-3.5 !text-[15px]">arrow_back</mat-icon>
+        Website overview
+      </button>
     </div>
   </aside>
 
@@ -265,3 +283,4 @@
     </div>
   }
 </div>
+}

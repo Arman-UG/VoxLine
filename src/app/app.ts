@@ -1,6 +1,8 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  PLATFORM_ID,
   computed,
   effect,
   inject,
@@ -11,6 +13,7 @@ import { ArchitectureView } from './components/architecture-view';
 import { DictateView } from './components/dictate-view';
 import { DictionaryView } from './components/dictionary-view';
 import { HistoryView } from './components/history-view';
+import { LandingView } from './components/landing-view';
 import { cleanTranscript } from './core/cleanup';
 import {
   SPEECH_LANGUAGES,
@@ -30,7 +33,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [MatIconModule, DictateView, HistoryView, DictionaryView, ArchitectureView],
+  imports: [MatIconModule, LandingView, DictateView, HistoryView, DictionaryView, ArchitectureView],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -39,10 +42,12 @@ interface NavItem {
   },
 })
 export class App {
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   readonly store = inject(StorageStore);
   readonly speech = inject(SpeechEngine);
   readonly floating = inject(FloatingWidget);
 
+  readonly pageMode = signal<'landing' | 'studio'>('landing');
   readonly activeView = signal<NavView>('dictate');
   readonly rawText = signal<string>('');
   readonly mobileMenuOpen = signal<boolean>(false);
@@ -95,6 +100,13 @@ export class App {
   );
 
   constructor() {
+    if (this.isBrowser) {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') {
+        this.pageMode.set('studio');
+      }
+    }
+
     effect(() => {
       const result = this.cleanedSnapshot();
       const interim = this.speech.interimText();
@@ -111,6 +123,21 @@ export class App {
         pushToTalk: this.store.settings().pushToTalk,
       });
     });
+  }
+
+  openStudio(): void {
+    this.pageMode.set('studio');
+    if (this.isBrowser) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  openLanding(): void {
+    this.pageMode.set('landing');
+    this.mobileMenuOpen.set(false);
+    if (this.isBrowser) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }
 
   selectView(view: NavView): void {
@@ -245,6 +272,7 @@ export class App {
   }
 
   onWindowKeydown(event: KeyboardEvent): void {
+    if (this.pageMode() !== 'studio') return;
     if (!(event.altKey && event.code === 'Space')) return;
     event.preventDefault();
 
