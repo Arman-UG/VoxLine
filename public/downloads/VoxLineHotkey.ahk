@@ -13,14 +13,12 @@
 ;
 ; Setup:
 ;   1. Install free AutoHotkey v2 from https://www.autohotkey.com/
-;   2. Double-click this file (keep VoxLine open in Chrome/Edge or Float bar).
-;   3. Leave "Push to talk" OFF inside VoxLine Studio so this script manages
-;      both hold (Win+Alt) and continuous (Win+Alt+Space) cleanly.
+;   2. Double-click this file (look for the green "H" icon in your tray).
+;   3. Keep VoxLine open in Chrome or Edge (or Float mini bar).
+;   4. Leave "Push to talk" OFF inside VoxLine Studio.
 ;
 ; Exit: Right-click the green "H" icon in the Windows tray -> Exit.
 ; ============================================================================
-
-SetTitleMatchMode(2) ; Partial match anywhere in window title
 
 global VoxLineUrl := "https://ais-pre-ujg47iladu6q7cy2mdrgyx-717244775933.asia-northeast1.run.app/?autostart=1"
 global IsRecording := false
@@ -28,10 +26,46 @@ global IsLatched := false
 global PrevHwnd := 0
 global HoldGuard := false
 
+ToolTip("VoxLine Hotkey active! Hold Win+Alt or press Win+Alt+Space")
+SetTimer(() => ToolTip(), -2500)
+
 FindVoxLineWindow() {
-    ; Prefer the floating mini widget or installed app/tab whose title includes "VoxLine"
-    hwnd := WinExist("VoxLine")
-    return hwnd
+    ; Match only Chrome/Edge/Brave windows running VoxLine (avoids GitHub/VS Code/Explorer folders)
+    browsers := ["chrome.exe", "msedge.exe", "brave.exe"]
+
+    ; 1. Prefer the floating Picture-in-Picture mini bar (exact title: "VoxLine")
+    SetTitleMatchMode(3)
+    for _, exe in browsers {
+        hwnd := WinExist("VoxLine ahk_exe " exe)
+        if hwnd
+            return hwnd
+    }
+
+    ; 2. Match the main VoxLine Studio / installed web app (title starts with "VoxLine —")
+    SetTitleMatchMode(1)
+    for _, exe in browsers {
+        hwnd := WinExist("VoxLine — ahk_exe " exe)
+        if hwnd
+            return hwnd
+        hwnd := WinExist("VoxLine - ahk_exe " exe)
+        if hwnd
+            return hwnd
+    }
+
+    ; 3. Final fallback: any browser window whose title starts with "VoxLine"
+    for _, exe in browsers {
+        hwnd := WinExist("VoxLine ahk_exe " exe)
+        if hwnd
+            return hwnd
+    }
+
+    return 0
+}
+
+SendToggleKey() {
+    ; Send conflict-free F15 after releasing logical Win/Alt so Start/system menus don't flash
+    SendInput("{Blind}{vkE8}")
+    SendInput("{LWin up}{RWin up}{LAlt up}{RAlt up}{F15}")
 }
 
 StartVoxLine(latched) {
@@ -40,7 +74,7 @@ StartVoxLine(latched) {
     voxHwnd := FindVoxLineWindow()
     if !voxHwnd {
         res := MsgBox(
-            "VoxLine window not found.`n`nOpen VoxLine in your browser now?",
+            "VoxLine window not found in Chrome, Edge, or Brave.`n`nOpen VoxLine now?",
             "VoxLine Hotkey",
             "YesNo Icon?"
         )
@@ -57,7 +91,7 @@ StartVoxLine(latched) {
     }
 
     Sleep(60)
-    Send("!{Space}")
+    SendToggleKey()
     IsRecording := true
     IsLatched := latched
 
@@ -77,7 +111,7 @@ StopAndPaste() {
         WinActivate("ahk_id " voxHwnd)
         if WinWaitActive("ahk_id " voxHwnd, , 0.8) {
             Sleep(40)
-            Send("!{Space}")
+            SendToggleKey()
         }
     }
 
@@ -86,13 +120,13 @@ StopAndPaste() {
     ToolTip("VoxLine: Pasting...")
 
     ; Give VoxLine a moment to clean transcript & write to clipboard
-    Sleep(260)
+    Sleep(280)
 
     if (PrevHwnd && WinExist("ahk_id " PrevHwnd)) {
         WinActivate("ahk_id " PrevHwnd)
         if WinWaitActive("ahk_id " PrevHwnd, , 0.8) {
             Sleep(60)
-            Send("^v")
+            SendInput("^v")
         }
     }
 

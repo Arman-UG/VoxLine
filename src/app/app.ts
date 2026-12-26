@@ -274,6 +274,20 @@ export class App {
   }
 
   onWindowKeydown(event: KeyboardEvent): void {
+    // Conflict-free trigger sent by the optional Windows AutoHotkey helper (VoxLineHotkey.ahk).
+    if (event.code === 'F15') {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (this.pageMode() !== 'studio') {
+        this.openStudio();
+        this.activeView.set('dictate');
+        this.startListening();
+        return;
+      }
+      this.toggleMic();
+      return;
+    }
+
     if (this.pageMode() !== 'studio') return;
     if (!(event.altKey && event.code === 'Space')) return;
     event.preventDefault();
