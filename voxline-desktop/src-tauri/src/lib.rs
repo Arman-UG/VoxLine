@@ -18,12 +18,14 @@ use hotkey::ActiveRecorder;
 use indicator::IndicatorKind;
 use session::SessionState;
 use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem},
+    menu::{MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem},
     tray::TrayIconBuilder,
     AppHandle, Manager,
 };
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
-use transcribe::{Transcriber, WhisperLocalTranscriber};
+use transcribe::{ModelDownloadState, Transcriber, WhisperLocalTranscriber};
+
+struct TrayStatusItem(Mutex<Option<MenuItem<tauri::Wry>>>);
 
 #[derive(Clone)]
 struct SharedFileWriter {
@@ -95,6 +97,80 @@ fn init_logging() {
     tracing::info!(log_path = %path.display(), "VoxLine Desktop logging initialized");
 }
 
+fn update_tray_status(app: &AppHandle, status_text: &str, tooltip_text: &str) {
+    if let Some(item_state) = app.try_state::<TrayStatusItem>() {
+        if let Ok(guard) = item_state.0.lock() {
+            if let Some(item) = guard.as_ref() {
+                let _ = item.set_text(status_text);
+            }
+        }
+    }
+    if let Some(tray) = app.tray_by_id("voxline-tray") {
+        let _ = tray.set_tooltip(Some(tooltip_text));
+    }
+}
+
+pub fn spawn_model_download(
+    app: AppHandle,
+    dl_state: Arc<ModelDownloadState>,
+    model_path: PathBuf,
+) {
+    if !dl_state.try_start() {
+        return;
+    }
+
+    update_tray_status(
+        &app,
+        "Status: Downloading speech model (0%)…",
+        "VoxLine Desktop — Downloading speech model…",
+    );
+    indicator::show_state(&app, IndicatorKind::Processing, "Downloading model…");
+
+    thread::spawn(move || {
+        let app_progress = app.clone();
+        let result = transcribe::download_default_model(&model_path, move |pct| {
+            let status = format!("Status: Downloading speech model ({pct}%)…");
+            let tooltip = format!("VoxLine Desktop — Downloading model ({pct}%)");
+            update_tray_status(&app_progress, &status, &tooltip);
+            indicator::show_state(
+                &app_progress,
+                IndicatorKind::Processing,
+                format!("Downloading model {pct}%"),
+            );
+        });
+
+        dl_state.finish();
+
+        match result {
+            Ok(()) => {
+                update_tray_status(
+                    &app,
+                    "Status: Ready (Hold Ctrl+Shift+Space)",
+                    "VoxLine Desktop — Hold Ctrl+Shift+Space",
+                );
+                indicator::show_state(&app, IndicatorKind::Listening, "Ready — hold hotkey");
+                thread::sleep(Duration::from_millis(1800));
+                if app.state::<SessionState>().is_idle() {
+                    indicator::hide(&app);
+                }
+            }
+            Err(err) => {
+                tracing::error!(error = %err, "Automatic Whisper model download failed");
+                update_tray_status(
+                    &app,
+                    "Status: Model download failed (press hotkey to retry)",
+                    "VoxLine Desktop — Model download failed",
+                );
+                indicator::show_state(&app, IndicatorKind::Error, "Model download failed");
+                thread::sleep(Duration::from_millis(2600));
+                if app.state::<SessionState>().is_idle() {
+                    indicator::hide(&app);
+                }
+            }
+        }
+    });
+}
+
 fn flash_indicator_for_test(app: AppHandle, kind: IndicatorKind, label: &'static str, ms: u64) {
     thread::spawn(move || {
         thread::sleep(Duration::from_millis(600));
@@ -111,7 +187,11 @@ fn flash_indicator_for_test(app: AppHandle, kind: IndicatorKind, label: &'static
     });
 }
 
-fn build_tray(app: &mut tauri::App, status_label: &str, tooltip: &str) -> tauri::Result<()> {
+fn build_tray(
+    app: &mut tauri::App,
+    status_label: &str,
+    tooltip: &str,
+) -> tauri::Result<MenuItem<tauri::Wry>> {
     let status_item = MenuItemBuilder::with_id("status", status_label)
         .enabled(false)
         .build(app)?;
@@ -150,7 +230,7 @@ fn build_tray(app: &mut tauri::App, status_label: &str, tooltip: &str) -> tauri:
     }
 
     let _tray = tray_builder.build(app)?;
-    Ok(())
+    Ok(status_item)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -160,49 +240,58 @@ pub fn run() {
     let model_path = transcribe::default_model_path();
     let whisper = WhisperLocalTranscriber::new(model_path.clone());
     let model_present = whisper.is_model_present();
-    if !model_present {
-        tracing::warn!(
-            expected_path = %model_path.display(),
-            "Whisper GGML model not found; download ggml-base.en.bin before dictating"
-        );
-    }
 
     let transcriber: Arc<dyn Transcriber> = Arc::new(whisper);
+    let dl_state = Arc::new(ModelDownloadState::default());
 
     tauri::Builder::default()
         .manage(SessionState::default())
         .manage(ActiveRecorder::default())
         .manage(CleanupCoordinator::default())
+        .manage(TrayStatusItem(Mutex::new(None)))
         .manage(transcriber)
+        .manage(Arc::clone(&dl_state))
         .invoke_handler(tauri::generate_handler![cleanup::submit_cleanup_result])
         .setup(move |app| {
             indicator::configure_no_focus(app.handle());
 
-            let (status_label, tooltip) = match hotkey::register(app.handle()) {
+            let hotkey_res = hotkey::register(app.handle());
+            let (status_label, tooltip) = match &hotkey_res {
                 Ok(()) if model_present => (
                     "Status: Ready (Hold Ctrl+Shift+Space)",
                     "VoxLine Desktop — Hold Ctrl+Shift+Space",
                 ),
                 Ok(()) => (
-                    "Status: Missing Whisper model (see README)",
-                    "VoxLine Desktop — Missing ggml-base.en.bin",
+                    "Status: Downloading speech model…",
+                    "VoxLine Desktop — Downloading speech model…",
                 ),
-                Err(err) => {
-                    tracing::error!(error = %err, "Global hotkey registration failed");
-                    let app_handle = app.handle().clone();
-                    thread::spawn(move || {
-                        indicator::show_state(&app_handle, IndicatorKind::Error, "Hotkey conflict");
-                        thread::sleep(Duration::from_millis(3000));
-                        indicator::hide(&app_handle);
-                    });
-                    (
-                        "Status: Hotkey conflict (Ctrl+Shift+Space)",
-                        "VoxLine Desktop — Hotkey conflict",
-                    )
-                }
+                Err(_) => (
+                    "Status: Hotkey conflict (Ctrl+Shift+Space)",
+                    "VoxLine Desktop — Hotkey conflict",
+                ),
             };
 
-            build_tray(app, status_label, tooltip)?;
+            let status_item = build_tray(app, status_label, tooltip)?;
+            if let Ok(mut guard) = app.state::<TrayStatusItem>().0.lock() {
+                *guard = Some(status_item);
+            }
+
+            if let Err(err) = hotkey_res {
+                tracing::error!(error = %err, "Global hotkey registration failed");
+                let app_handle = app.handle().clone();
+                thread::spawn(move || {
+                    indicator::show_state(&app_handle, IndicatorKind::Error, "Hotkey conflict");
+                    thread::sleep(Duration::from_millis(3000));
+                    indicator::hide(&app_handle);
+                });
+            } else if !model_present {
+                spawn_model_download(
+                    app.handle().clone(),
+                    Arc::clone(&dl_state),
+                    model_path.clone(),
+                );
+            }
+
             tracing::info!(
                 model_present,
                 model_path = %model_path.display(),

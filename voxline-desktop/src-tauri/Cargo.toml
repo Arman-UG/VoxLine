@@ -18,6 +18,7 @@ tauri-plugin-global-shortcut = "2"
 cpal = "0.15"
 whisper-rs = "0.13"
 arboard = "3"
+ureq = "2.12"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"

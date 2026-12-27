@@ -1,10 +1,16 @@
+use std::fs::{self, File};
+use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
 pub const DEFAULT_MODEL_FILENAME: &str = "ggml-base.en.bin";
+pub const DEFAULT_MODEL_URL: &str =
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin";
+const MIN_MODEL_BYTES: u64 = 50 * 1024 * 1024; // sanity check against HTML error pages
 
 #[derive(Debug, Clone)]
 pub struct TranscriptionOutput {
@@ -50,6 +56,107 @@ pub fn default_model_path() -> PathBuf {
         .join(DEFAULT_MODEL_FILENAME)
 }
 
+#[derive(Default)]
+pub struct ModelDownloadState {
+    in_progress: AtomicBool,
+}
+
+impl ModelDownloadState {
+    pub fn try_start(&self) -> bool {
+        self.in_progress
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    pub fn finish(&self) {
+        self.in_progress.store(false, Ordering::SeqCst);
+    }
+
+    pub fn is_downloading(&self) -> bool {
+        self.in_progress.load(Ordering::SeqCst)
+    }
+}
+
+/// Streams ggml-base.en.bin atomically to `%APPDATA%\VoxLineDesktop\models\`
+/// on first run so users never need PowerShell or manual downloads.
+pub fn download_default_model<F>(dest: &PathBuf, mut on_progress: F) -> Result<(), String>
+where
+    F: FnMut(u8),
+{
+    if let Some(parent) = dest.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|err| format!("Failed to create models folder: {}", err))?;
+    }
+
+    let part_path = dest.with_extension("bin.part");
+    let _ = fs::remove_file(&part_path);
+
+    tracing::info!(url = DEFAULT_MODEL_URL, dest = %dest.display(), "Starting automatic Whisper model download");
+
+    let response = ureq::get(DEFAULT_MODEL_URL)
+        .call()
+        .map_err(|err| format!("Model download request failed: {}", err))?;
+
+    let total_bytes = response
+        .header("Content-Length")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let mut reader = response.into_reader();
+    let mut file = File::create(&part_path)
+        .map_err(|err| format!("Failed to create temporary model file: {}", err))?;
+
+    let mut buf = [0u8; 64 * 1024];
+    let mut downloaded: u64 = 0;
+    let mut last_pct: u8 = 0;
+
+    loop {
+        match reader.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                if let Err(err) = file.write_all(&buf[..n]) {
+                    let _ = fs::remove_file(&part_path);
+                    return Err(format!("Failed writing model data: {}", err));
+                }
+                downloaded += n as u64;
+                if total_bytes > 0 {
+                    let pct = ((downloaded * 100) / total_bytes).min(100) as u8;
+                    if pct >= last_pct.saturating_add(5) || pct == 100 {
+                        last_pct = pct;
+                        on_progress(pct);
+                    }
+                }
+            }
+            Err(err) => {
+                let _ = fs::remove_file(&part_path);
+                return Err(format!("Network interrupted during model download: {}", err));
+            }
+        }
+    }
+
+    if let Err(err) = file.flush() {
+        let _ = fs::remove_file(&part_path);
+        return Err(format!("Failed flushing model file: {}", err));
+    }
+    drop(file);
+
+    if downloaded < MIN_MODEL_BYTES {
+        let _ = fs::remove_file(&part_path);
+        return Err(format!(
+            "Downloaded model file was unexpectedly small ({} bytes)",
+            downloaded
+        ));
+    }
+
+    fs::rename(&part_path, dest).map_err(|err| {
+        let _ = fs::remove_file(&part_path);
+        format!("Failed finalizing model file: {}", err)
+    })?;
+
+    tracing::info!(bytes = downloaded, dest = %dest.display(), "Automatic Whisper model download completed");
+    Ok(())
+}
+
 /// Local whisper.cpp engine that lazily loads the GGML model once and keeps it
 /// warm in memory across dictations.
 pub struct WhisperLocalTranscriber {
@@ -63,10 +170,6 @@ impl WhisperLocalTranscriber {
             model_path,
             context: Mutex::new(None),
         }
-    }
-
-    pub fn model_path(&self) -> &PathBuf {
-        &self.model_path
     }
 
     pub fn is_model_present(&self) -> bool {

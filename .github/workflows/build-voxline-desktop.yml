@@ -1,0 +1,66 @@
+name: Build VoxLine Desktop (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "voxline-desktop/**"
+      - "src/app/core/cleanup.ts"
+      - "src/app/core/models.ts"
+      - ".github/workflows/build-voxline-desktop.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "voxline-desktop/src-tauri -> target"
+
+      - name: Install LLVM / libclang (for whisper-rs)
+        uses: KyleMayes/install-llvm-action@v2
+        with:
+          version: "18"
+
+      - name: Export LIBCLANG_PATH
+        shell: pwsh
+        run: |
+          echo "LIBCLANG_PATH=${{ env.LLVM_PATH }}\bin" >> $env:GITHUB_ENV
+          echo "${{ env.LLVM_PATH }}\bin" >> $env:GITHUB_PATH
+
+      - name: Install VoxLine Desktop dependencies
+        working-directory: voxline-desktop
+        run: npm install
+
+      - name: Build Windows installer (.exe)
+        working-directory: voxline-desktop
+        env:
+          LIBCLANG_PATH: ${{ env.LIBCLANG_PATH }}
+        run: npx tauri build
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxLine-Desktop-Windows-Installer
+          path: voxline-desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

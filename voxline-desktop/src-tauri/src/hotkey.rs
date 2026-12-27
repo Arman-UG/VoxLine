@@ -10,7 +10,7 @@ use crate::cleanup::CleanupCoordinator;
 use crate::indicator::{self, IndicatorKind};
 use crate::paste::{self, PasteOutcome};
 use crate::session::{log_latency, SessionState};
-use crate::transcribe::{TranscribeError, Transcriber};
+use crate::transcribe::{self, ModelDownloadState, TranscribeError, Transcriber};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(15);
 const SHORT_PRESS_FLASH: Duration = Duration::from_millis(1100);
@@ -77,6 +77,32 @@ pub fn register(app: &AppHandle) -> Result<(), String> {
 
 fn on_hotkey_pressed(app: &AppHandle) {
     let state = app.state::<SessionState>().inner().clone();
+    let dl_state = app.state::<Arc<ModelDownloadState>>().inner().clone();
+    let model_path = transcribe::default_model_path();
+
+    if !model_path.exists() {
+        if dl_state.is_downloading() {
+            flash_and_hide(
+                app,
+                &state,
+                IndicatorKind::Processing,
+                "Downloading model…",
+                Duration::from_millis(1600),
+            );
+            return;
+        }
+        // Automatically retry download if an earlier run was offline.
+        crate::spawn_model_download(app.clone(), dl_state, model_path);
+        flash_and_hide(
+            app,
+            &state,
+            IndicatorKind::Processing,
+            "Downloading model…",
+            Duration::from_millis(1800),
+        );
+        return;
+    }
+
     let Some(session_id) = state.try_begin_listening() else {
         return;
     };
