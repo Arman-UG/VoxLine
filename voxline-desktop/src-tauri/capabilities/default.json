@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Minimal permissions for the VoxLine Desktop indicator window.",
+  "windows": ["indicator"],
+  "permissions": [
+    "core:default",
+    "core:event:default"
+  ]
+}
