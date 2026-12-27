@@ -64,6 +64,7 @@ export class SpeechEngine {
   private callbacks: SpeechSessionCallbacks | null = null;
   private pendingInterim = '';
   private lastCommittedChunk = '';
+  private committedSegments: string[] = [];
   private restartTimerId: ReturnType<typeof setTimeout> | null = null;
   private stopFlushTimerId: ReturnType<typeof setTimeout> | null = null;
 
@@ -133,6 +134,7 @@ export class SpeechEngine {
     this.wantListening = true;
     this.pendingInterim = '';
     this.lastCommittedChunk = '';
+    this.committedSegments = [];
     this.interimText.set('');
     this.elapsedSeconds.set(0);
     this.sessionStartedAt = Date.now();
@@ -152,22 +154,30 @@ export class SpeechEngine {
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
       if (this.recognition !== recognition) return;
       let interim = '';
+      let hadFinal = false;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
         const piece = this.pickBestTranscript(result);
         if (result.isFinal) {
           const trimmed = piece.trim();
           if (trimmed) {
+            hadFinal = true;
             this.emitFinalChunk(trimmed);
           }
         } else {
           interim += piece;
         }
       }
-      const cleanInterim = interim.trim();
-      this.pendingInterim = cleanInterim;
-      this.interimText.set(cleanInterim);
-      this.callbacks?.onInterimChange(cleanInterim);
+      const cleanInterim = interim.replace(/\s+/g, ' ').trim();
+      if (cleanInterim) {
+        this.pendingInterim = cleanInterim;
+        this.interimText.set(cleanInterim);
+        this.callbacks?.onInterimChange(cleanInterim);
+      } else if (hadFinal) {
+        this.pendingInterim = '';
+        this.interimText.set('');
+        this.callbacks?.onInterimChange('');
+      }
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
@@ -289,13 +299,22 @@ export class SpeechEngine {
   }
 
   private emitFinalChunk(trimmed: string): void {
-    this.lastCommittedChunk = trimmed;
+    const normalized = trimmed.replace(/\s+/g, ' ').trim();
+    if (!normalized) return;
+    const normLower = normalized.toLowerCase();
+    const lastLower = this.lastCommittedChunk.toLowerCase();
+    if (lastLower && lastLower === normLower) {
+      this.pendingInterim = '';
+      return;
+    }
+    this.lastCommittedChunk = normalized;
+    this.committedSegments.push(normalized);
     this.pendingInterim = '';
-    this.callbacks?.onFinalChunk(trimmed);
+    this.callbacks?.onFinalChunk(normalized);
   }
 
   private flushPendingInterim(): void {
-    const leftover = this.pendingInterim.trim();
+    const leftover = this.pendingInterim.replace(/\s+/g, ' ').trim();
     if (!leftover) return;
     this.pendingInterim = '';
     this.interimText.set('');
@@ -304,7 +323,12 @@ export class SpeechEngine {
     if (normLast && (normLast === normLeft || normLast.endsWith(normLeft))) {
       return;
     }
+    const recentJoined = this.committedSegments.slice(-3).join(' ').toLowerCase();
+    if (recentJoined && recentJoined.endsWith(normLeft)) {
+      return;
+    }
     this.lastCommittedChunk = leftover;
+    this.committedSegments.push(leftover);
     this.callbacks?.onFinalChunk(leftover);
   }
 

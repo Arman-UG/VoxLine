@@ -280,8 +280,8 @@ export class FloatingWidget {
         this.previewEl.style.color = '#e4e4e7';
       } else {
         this.previewEl.textContent = state.pushToTalk
-          ? 'Click Speak or hold Ctrl+Shift+Space · auto-copies'
-          : 'Click Speak or press Ctrl+Shift+Space · auto-copies';
+          ? 'Click Speak or hold Ctrl+Space · auto-copies'
+          : 'Click Speak or tap Ctrl+Space · auto-copies';
         this.previewEl.style.color = '#71717a';
       }
     }

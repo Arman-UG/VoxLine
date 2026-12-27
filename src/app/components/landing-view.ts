@@ -96,8 +96,8 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
               Speak messy. Paste clean.
             </h1>
             <p class="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-neutral-600 sm:text-lg">
-              VoxLine is a free, unlimited voice dictation studio that runs directly in your browser.
-              No API keys, no monthly word caps, and no account required.
+              VoxLine is a free, unlimited voice dictation studio built for your browser.
+              Cleanup, dictionary, and history stay local with no API keys or account — though your browser's speech engine may send live audio to its vendor.
             </p>
 
             <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
@@ -123,7 +123,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
             </div>
 
             <p class="mt-3 text-xs text-neutral-500">
-              Best on Chrome, Edge, and Safari · Runs locally in your browser · $0 forever
+              Best on Chrome, Edge, and Safari · Local cleanup &amp; history · Browser speech may send audio to its vendor · $0 forever
             </p>
           </div>
 
@@ -302,7 +302,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                   Tap or Push-to-Talk, auto-copy, history search &amp; JSON backup
                 </h3>
                 <p class="mt-2.5 max-w-xl text-sm leading-relaxed text-neutral-600">
-                  Toggle dictation inside the app with <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Shift+Space</kbd> (tap or <strong>Push to talk</strong>), or download the free Windows helper for global <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt</kbd> (hold) and <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt+Space</kbd> (continuous) from any app. Search history, export <span class="font-mono text-xs">.txt</span>, and back up as JSON.
+                  Tap <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Space</kbd> (or <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Cmd+Shift+Space</kbd> on Mac) when VoxLine is focused to start/stop hands-free. Global hotkeys in any Windows app (<kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt</kbd> hold and <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt+Space</kbd> toggle) require the optional AutoHotkey helper. Search history, export <span class="font-mono text-xs">.txt</span>, and back up as JSON.
                 </p>
               </article>
             </div>
@@ -449,7 +449,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                 <p class="font-mono text-xs text-neutral-500">Step 3</p>
                 <p class="mt-2 font-display text-sm font-semibold text-neutral-900">Speak &amp; press Ctrl+V</p>
                 <p class="mt-1 text-xs leading-relaxed text-neutral-600">
-                  Press Ctrl+Shift+Space to start/stop. Cleaned text auto-copies to your clipboard immediately.
+                  Tap Ctrl+Space while VoxLine is focused to start/stop hands-free. Cleaned text auto-copies immediately.
                 </p>
               </li>
             </ol>
@@ -463,7 +463,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                     Speak from any app with Win+Alt &amp; Win+Alt+Space
                   </h3>
                   <p class="mt-1.5 text-sm leading-relaxed text-neutral-600">
-                    Run our tiny AutoHotkey v2 helper alongside VoxLine (leave <strong>Push to talk</strong> off inside the studio):
+                    Global hotkeys require our AutoHotkey v2 helper running alongside VoxLine (leave <strong>Hold-to-talk mode</strong> off inside the studio):
                   </p>
                   <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs text-neutral-700">
                     <span>
@@ -585,7 +585,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
             </button>
           </div>
 
-          <p>Local-first · Zero tracking · $0 forever</p>
+          <p>Local cleanup &amp; history · Zero tracking · $0 forever</p>
         </div>
       </footer>
 

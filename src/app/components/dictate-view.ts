@@ -173,9 +173,9 @@ import { WaveformCanvas } from './waveform-canvas';
                   <div class="flex min-h-[180px] flex-col items-start justify-center gap-3 text-neutral-500">
                     <p class="max-w-lg text-[16px] leading-relaxed text-neutral-600">
                       Hit <strong class="font-semibold text-neutral-900">Start dictation</strong> or
-                      {{ settings().pushToTalk ? 'hold' : 'press' }}
-                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Shift+Space</kbd>
-                      and talk naturally. Fillers, stutters, punctuation, and your custom dictionary are cleaned locally in under a millisecond.
+                      {{ settings().pushToTalk ? 'hold' : 'tap' }}
+                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Space</kbd>
+                      when VoxLine is focused{{ settings().pushToTalk ? '' : ' (tap again to stop)' }}. Fillers, stutters, punctuation, and your custom dictionary are cleaned locally.
                     </p>
                     <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
                       <span class="text-neutral-400">Try a sample:</span>
@@ -370,7 +370,7 @@ import { WaveformCanvas } from './waveform-canvas';
               />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-4 py-2.5 text-sm text-neutral-800">
-              <span>Push to talk (hold Ctrl+Shift+Space to speak, release to stop)</span>
+              <span>Hold-to-talk mode (leave off to tap Ctrl+Space hands-free)</span>
               <input
                 type="checkbox"
                 [checked]="settings().pushToTalk"
@@ -382,7 +382,7 @@ import { WaveformCanvas } from './waveform-canvas';
 
           <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50/80 px-3.5 py-2.5">
             <p class="text-xs leading-relaxed text-neutral-600">
-              Want global <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt</kbd> (hold) &amp; <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt+Space</kbd> (continuous) in any Windows app?
+              <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Ctrl+Space</kbd> works only when VoxLine is focused. For global <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt</kbd> (hold) &amp; <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px] text-neutral-800">Win+Alt+Space</kbd> (toggle) in any Windows app, run the helper.
             </p>
             <a
               href="/downloads/VoxLineHotkey.ahk"

@@ -43,6 +43,20 @@ export function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
+export function joinTranscriptSegments(segments: readonly string[]): string {
+  const cleaned: string[] = [];
+  for (const raw of segments) {
+    const trimmed = raw.replace(/\s+/g, ' ').trim();
+    if (!trimmed) continue;
+    const prev = cleaned[cleaned.length - 1];
+    if (prev && prev.toLowerCase() === trimmed.toLowerCase()) {
+      continue;
+    }
+    cleaned.push(trimmed);
+  }
+  return cleaned.join(' ');
+}
+
 function protectTokens(text: string): { masked: string; tokens: string[] } {
   const tokens: string[] = [];
   const masked = text.replace(
@@ -240,6 +254,53 @@ function isGreetingLine(line: string): boolean {
   return /^(hi|hey|hello|dear)\b[^.!?]*,$/i.test(line.trim());
 }
 
+function isLikelyQuestion(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || /[.!?]$/.test(trimmed)) return false;
+
+  // Check only the final sentence clause so "I checked. Does it work" evaluates "Does it work".
+  const parts = trimmed.split(/(?<=[.!?])\s+/);
+  const clause = (parts[parts.length - 1] ?? trimmed).trim();
+  if (!clause || clause.split(/\s+/).length < 2) return false;
+
+  // Exclude negated imperatives and infinitive fragments such as "Do not delete the file" or "How to run".
+  if (/^(?:do|does|did|don't|doesn't|didn't)\s+not\b/i.test(clause)) return false;
+  if (/^(?:don't|doesn't|didn't)\s+(?:forget|worry|delete|remove|stop|skip|touch|send|push|merge|run|use)\b/i.test(clause)) {
+    return false;
+  }
+  if (/^how\s+to\b/i.test(clause)) return false;
+  if (/^what\s+a\b/i.test(clause)) return false;
+
+  // Inverted auxiliary / modal questions with an explicit subject pronoun or noun phrase.
+  if (
+    /^(?:is|are|was|were|am|can|could|will|would|shall|should|may|might|have|has|had|do|does|did)\s+(?:i|you|he|she|it|we|they|there|this|that|these|those|everyone|anyone|someone|nobody|nothing)\b/i.test(
+      clause
+    )
+  ) {
+    return true;
+  }
+
+  // Inverted questions with a noun subject ("Does the build pass", "Is the server up").
+  if (
+    /^(?:is|are|was|were|can|could|will|would|should|have|has|had|does|did)\s+(?:the|a|an|my|your|our|their|his|her|its)\s+[a-z]/i.test(
+      clause
+    )
+  ) {
+    return true;
+  }
+
+  // Wh-questions followed by an auxiliary verb or subject pronoun.
+  if (
+    /^(?:what|what's|why|why's|when|when's|where|where's|who|who's|whom|whose|which|how|how's)\s+(?:is|are|was|were|am|do|does|did|can|could|will|would|should|have|has|had|about|many|much|long|often|far)\b/i.test(
+      clause
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
 function ensureTerminalPunctuation(text: string, mode: StyleMode): string {
   const trimmed = text.trim();
   if (!trimmed) return '';
@@ -267,7 +328,7 @@ function ensureTerminalPunctuation(text: string, mode: StyleMode): string {
     const shouldPunctuateEmailBody = mode === 'email' && nextNonEmpty && isSignoffLine(nextNonEmpty);
     const isLastLine = index === lines.length - 1;
     if ((isLastLine || shouldPunctuateEmailBody) && !/[.!?,;:]$/.test(t) && t.length > 3) {
-      return `${t}.`;
+      return `${t}${isLikelyQuestion(t) ? '?' : '.'}`;
     }
     return t;
   });

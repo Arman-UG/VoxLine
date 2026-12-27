@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   applyCommands: true,
   applySelfCorrections: true,
   autoPunctuate: true,
-  settingsVersion: 2,
+  settingsVersion: 3,
 };
 
 export const STARTER_DICTIONARY: DictionaryRule[] = [
@@ -162,11 +162,19 @@ export class StorageStore {
       if (savedSettings) {
         const parsed = JSON.parse(savedSettings) as Partial<AppSettings>;
         const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
-        // One-time migration for v1 installs where auto-save defaulted to false.
+        // One-time migrations so older installs get auto-save, turn separation, and hands-free tap mode.
+        let migrated = false;
         if (!parsed.settingsVersion || parsed.settingsVersion < 2) {
           merged.autoSaveOnStop = true;
           merged.clearOnNewSession = true;
-          merged.settingsVersion = 2;
+          migrated = true;
+        }
+        if (!parsed.settingsVersion || parsed.settingsVersion < 3) {
+          merged.pushToTalk = false;
+          migrated = true;
+        }
+        if (migrated) {
+          merged.settingsVersion = 3;
           this.persist(KEYS.settings, merged);
         }
         this.settings.set(merged);

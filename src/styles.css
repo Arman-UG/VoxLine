@@ -90,3 +90,67 @@ textarea:focus-visible {
   animation: vox-pill-wave 0.9s ease-in-out infinite;
 }
 
+.vox-boot-shell {
+  min-height: 100vh;
+  background: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+.vox-boot-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.vox-boot-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #059669;
+  display: inline-block;
+}
+
+.vox-boot-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.02em;
+}
+
+.vox-boot-card {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 28px;
+}
+
+.vox-boot-line {
+  height: 14px;
+  border-radius: 8px;
+  background: #f1f3f5;
+  margin-bottom: 12px;
+}
+
+.vox-boot-line-lg {
+  width: 62%;
+}
+
+.vox-boot-line-md {
+  width: 44%;
+}
+
+.vox-boot-cta {
+  margin-top: 28px;
+  width: 148px;
+  height: 44px;
+  border-radius: 12px;
+  background: #d1fae5;
+}
+

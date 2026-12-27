@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanTranscript, countWords } from './cleanup';
+import { cleanTranscript, countWords, joinTranscriptSegments } from './cleanup';
 import type { CleanupOptions, DictionaryRule } from './models';
 
 const baseOptions: CleanupOptions = {
@@ -168,4 +168,29 @@ test('collapses excessive dot runs emitted after quiet speech pauses', () => {
   assert.equal(result.cleaned, "It's about 10000+ people.");
   const ellipsis = cleanTranscript('wait for it...', baseOptions);
   assert.equal(ellipsis.cleaned, 'Wait for it...');
+});
+
+test('joins raw final segments cleanly and suppresses exact duplicate pause chunks', () => {
+  assert.equal(
+    joinTranscriptSegments(['we tested the login page', 'and it failed']),
+    'we tested the login page and it failed'
+  );
+  assert.equal(
+    joinTranscriptSegments(['hello team', 'hello team', 'let us start']),
+    'hello team let us start'
+  );
+  const joined = joinTranscriptSegments(['we tested the login page', 'and it failed']);
+  assert.equal(cleanTranscript(joined, baseOptions).cleaned, 'We tested the login page and it failed.');
+});
+
+test('detects clear questions while keeping commands and meaningful words intact', () => {
+  const q1 = joinTranscriptSegments(['does it mean the people are', 'so crazy']);
+  assert.equal(cleanTranscript(q1, baseOptions).cleaned, 'Does it mean the people are so crazy?');
+  assert.equal(cleanTranscript('how do we say that', baseOptions).cleaned, 'How do we say that?');
+  assert.equal(cleanTranscript('is the server ready', baseOptions).cleaned, 'Is the server ready?');
+  assert.equal(cleanTranscript('do not delete the file', baseOptions).cleaned, 'Do not delete the file.');
+  assert.equal(cleanTranscript("don't forget the notes", baseOptions).cleaned, "Don't forget the notes.");
+  assert.equal(cleanTranscript('um the the build is green', baseOptions).cleaned, 'The build is green.');
+  assert.equal(cleanTranscript('so the plan is ready', baseOptions).cleaned, 'So the plan is ready.');
+  assert.equal(cleanTranscript('what a great release', baseOptions).cleaned, 'What a great release.');
 });

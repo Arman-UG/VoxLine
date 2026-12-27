@@ -14,13 +14,14 @@ import { DictateView } from './components/dictate-view';
 import { DictionaryView } from './components/dictionary-view';
 import { HistoryView } from './components/history-view';
 import { LandingView } from './components/landing-view';
-import { cleanTranscript } from './core/cleanup';
+import { cleanTranscript, joinTranscriptSegments } from './core/cleanup';
 import {
   SPEECH_LANGUAGES,
   STYLE_MODES,
   type NavView,
   type TranscriptEntry,
 } from './core/models';
+import { AppInstall } from './core/install';
 import { FloatingWidget } from './core/pip';
 import { SpeechEngine } from './core/speech';
 import { StorageStore } from './core/storage';
@@ -43,13 +44,15 @@ interface NavItem {
 })
 export class App {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly install = inject(AppInstall);
   readonly store = inject(StorageStore);
   readonly speech = inject(SpeechEngine);
   readonly floating = inject(FloatingWidget);
 
   readonly pageMode = signal<'landing' | 'studio'>('landing');
   readonly activeView = signal<NavView>('dictate');
-  readonly rawText = signal<string>('');
+  readonly rawSegments = signal<string[]>([]);
+  readonly rawText = computed(() => joinTranscriptSegments(this.rawSegments()));
   readonly mobileMenuOpen = signal<boolean>(false);
   readonly toastMessage = signal<string | null>(null);
 
@@ -110,7 +113,7 @@ export class App {
   constructor() {
     if (this.isBrowser) {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1') {
+      if (params.get('autostart') === '1' || this.install.isInstalled()) {
         this.pageMode.set('studio');
       }
     }
@@ -204,6 +207,44 @@ export class App {
     }
   }
 
+  async floatAndListen(): Promise<void> {
+    if (this.floating.isFloatingOpen()) {
+      this.floating.close();
+      return;
+    }
+
+    // Start mic synchronously in the click handler before awaiting PiP so both stay inside the user gesture.
+    this.activeView.set('dictate');
+    if (!this.speech.isListening()) {
+      this.startListening();
+    }
+
+    const result = this.cleanedSnapshot();
+    const widgetMode = await this.floating.open(
+      {
+        isListening: this.speech.isListening(),
+        elapsedSeconds: this.speech.elapsedSeconds(),
+        modeLabel: this.activeModeLabel(),
+        cleanedPreview: result.cleaned,
+        wordCount: result.stats.cleanWordCount,
+        pushToTalk: this.store.settings().pushToTalk,
+      },
+      {
+        onToggleMic: () => this.toggleMic(),
+        onCopy: () => void this.copyCurrentCleaned(),
+        onClear: () => this.clearCurrentText(),
+        onKeydown: (e: KeyboardEvent) => this.onWindowKeydown(e),
+        onKeyup: (e: KeyboardEvent) => this.onWindowKeyup(e),
+      }
+    );
+
+    if (widgetMode === 'pip') {
+      this.showToast('Floating widget opened & listening');
+    } else {
+      this.showToast('Compact floating bar enabled & listening');
+    }
+  }
+
   async copyCurrentCleaned(): Promise<void> {
     const cleaned = this.cleanedSnapshot().cleaned;
     const interim = this.speech.interimText().trim();
@@ -218,11 +259,15 @@ export class App {
     }
   }
 
+  setRawText(value: string): void {
+    this.rawSegments.set(value.trim() ? [value] : []);
+  }
+
   clearCurrentText(): void {
     if (this.speech.isListening()) {
       this.speech.stop();
     }
-    this.rawText.set('');
+    this.rawSegments.set([]);
     this.lastSavedSignature = '';
     this.showToast('Transcript cleared');
   }
@@ -230,20 +275,21 @@ export class App {
   private startListening(options?: { keepExisting?: boolean }): void {
     this.speech.flushPendingStop();
     const s = this.store.settings();
-    const prevRaw = this.rawText();
+    const prevSegments = this.rawSegments();
+    const prevRaw = joinTranscriptSegments(prevSegments);
     const shouldClear = !options?.keepExisting && s.clearOnNewSession && prevRaw.trim().length > 0;
 
     if (shouldClear) {
       if (s.autoSaveOnStop) {
         this.saveCurrentToHistoryIfNeeded(prevRaw, 1);
       }
-      this.rawText.set('');
+      this.rawSegments.set([]);
       this.lastSavedSignature = '';
     }
 
     const started = this.speech.start(s.language, {
       onFinalChunk: (chunk) => {
-        this.rawText.update((curr) => (curr.trim() ? `${curr.trim()} ${chunk}` : chunk));
+        this.rawSegments.update((segments) => [...segments, chunk]);
       },
       onInterimChange: () => {
         // Rendered directly from speech.interimText() signal
@@ -255,7 +301,7 @@ export class App {
 
     if (!started && shouldClear) {
       // Restore the prior transcript if the mic could not start (e.g., permission blocked).
-      this.rawText.set(prevRaw);
+      this.rawSegments.set(prevSegments);
     }
   }
 
@@ -312,7 +358,7 @@ export class App {
   }
 
   onRestoreEntry(entry: TranscriptEntry): void {
-    this.rawText.set(entry.rawText || entry.cleanedText);
+    this.setRawText(entry.rawText || entry.cleanedText);
     this.store.updateSettings({ mode: entry.mode });
     this.activeView.set('dictate');
     this.showToast('Opened transcript in studio');
@@ -334,7 +380,12 @@ export class App {
     }
 
     if (this.pageMode() !== 'studio') return;
-    if (!((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'Space')) return;
+    // Ctrl+Space works as a comfortable 2-key shortcut on Windows/Linux/Mac;
+    // Shift is optional so Ctrl+Shift+Space keeps working too, and Mac avoids Cmd+Space (Spotlight).
+    const isCtrlSpace = event.ctrlKey && !event.altKey && event.code === 'Space';
+    const isMetaShiftSpace =
+      event.metaKey && event.shiftKey && !event.altKey && event.code === 'Space';
+    if (!isCtrlSpace && !isMetaShiftSpace) return;
     event.preventDefault();
 
     if (this.store.settings().pushToTalk) {
