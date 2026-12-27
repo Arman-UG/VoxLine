@@ -302,7 +302,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                   Tap or Push-to-Talk, auto-copy, history search &amp; JSON backup
                 </h3>
                 <p class="mt-2.5 max-w-xl text-sm leading-relaxed text-neutral-600">
-                  Toggle dictation inside the app with <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Alt+Space</kbd> (tap or <strong>Push to talk</strong>), or download the free Windows helper for global <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt</kbd> (hold) and <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt+Space</kbd> (continuous) from any app. Search history, export <span class="font-mono text-xs">.txt</span>, and back up as JSON.
+                  Toggle dictation inside the app with <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Shift+Space</kbd> (tap or <strong>Push to talk</strong>), or download the free Windows helper for global <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt</kbd> (hold) and <kbd class="rounded border border-neutral-300 bg-white px-1.5 py-0.5 font-mono text-xs text-neutral-700">Win+Alt+Space</kbd> (continuous) from any app. Search history, export <span class="font-mono text-xs">.txt</span>, and back up as JSON.
                 </p>
               </article>
             </div>
@@ -449,7 +449,7 @@ const DEMO_PRESETS: readonly DemoPreset[] = [
                 <p class="font-mono text-xs text-neutral-500">Step 3</p>
                 <p class="mt-2 font-display text-sm font-semibold text-neutral-900">Speak &amp; press Ctrl+V</p>
                 <p class="mt-1 text-xs leading-relaxed text-neutral-600">
-                  Press Alt+Space to start/stop. Cleaned text auto-copies to your clipboard immediately.
+                  Press Ctrl+Shift+Space to start/stop. Cleaned text auto-copies to your clipboard immediately.
                 </p>
               </li>
             </ol>

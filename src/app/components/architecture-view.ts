@@ -120,7 +120,7 @@ import { MatIconModule } from '@angular/material/icon';
             <span class="font-mono text-xs font-medium text-neutral-500">Step 3</span>
             <p class="mt-1.5 font-medium text-neutral-900">Bind one hold-to-talk key</p>
             <p class="mt-1 text-xs leading-relaxed text-neutral-600">
-              Hold <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px]">Alt+Space</kbd> or right Option, speak, release, and let it auto-paste into the focused window.
+              Hold <kbd class="rounded border border-neutral-300 bg-white px-1 py-0.5 font-mono text-[11px]">Ctrl+Shift+Space</kbd> or right Option, speak, release, and let it auto-paste into the focused window.
             </p>
           </li>
         </ol>

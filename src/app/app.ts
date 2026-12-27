@@ -334,7 +334,7 @@ export class App {
     }
 
     if (this.pageMode() !== 'studio') return;
-    if (!(event.altKey && event.code === 'Space')) return;
+    if (!((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'Space')) return;
     event.preventDefault();
 
     if (this.store.settings().pushToTalk) {
@@ -352,7 +352,12 @@ export class App {
 
   onWindowKeyup(event: KeyboardEvent): void {
     if (!this.holdKeyActive) return;
-    if (event.code === 'Space' || event.key === 'Alt') {
+    if (
+      event.code === 'Space' ||
+      event.key === 'Control' ||
+      event.key === 'Shift' ||
+      event.key === 'Meta'
+    ) {
       this.holdKeyActive = false;
       if (this.store.settings().pushToTalk && this.speech.isListening()) {
         this.speech.stop();

@@ -232,7 +232,7 @@
         data-testid="floating-pill-btn"
         (click)="toggleMic()"
         [attr.aria-label]="speech.isListening() ? 'Stop dictation' : 'Start dictation'"
-        [title]="speech.isListening() ? 'Listening — click to stop & copy' : 'Click or press Alt+Space to speak'"
+        [title]="speech.isListening() ? 'Listening — click to stop & copy' : 'Click or press Ctrl+Shift+Space to speak'"
         class="inline-flex items-center justify-center gap-1 rounded-full bg-[#09090b] px-4 shadow-[0_0_0_1px_rgba(0,0,0,0.65),0_6px_18px_rgba(0,0,0,0.28)] transition-all duration-200 border-[1.5px]"
         [class.h-9]="speech.isListening()"
         [class.min-w-[136px]]="speech.isListening()"

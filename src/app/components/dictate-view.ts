@@ -174,7 +174,7 @@ import { WaveformCanvas } from './waveform-canvas';
                     <p class="max-w-lg text-[16px] leading-relaxed text-neutral-600">
                       Hit <strong class="font-semibold text-neutral-900">Start dictation</strong> or
                       {{ settings().pushToTalk ? 'hold' : 'press' }}
-                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs text-neutral-700">Alt+Space</kbd>
+                      <kbd class="rounded border border-neutral-300 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs text-neutral-700">Ctrl+Shift+Space</kbd>
                       and talk naturally. Fillers, stutters, punctuation, and your custom dictionary are cleaned locally in under a millisecond.
                     </p>
                     <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
@@ -370,7 +370,7 @@ import { WaveformCanvas } from './waveform-canvas';
               />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-4 py-2.5 text-sm text-neutral-800">
-              <span>Push to talk (hold Alt+Space to speak, release to stop)</span>
+              <span>Push to talk (hold Ctrl+Shift+Space to speak, release to stop)</span>
               <input
                 type="checkbox"
                 [checked]="settings().pushToTalk"
