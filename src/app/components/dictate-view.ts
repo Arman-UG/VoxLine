@@ -10,6 +10,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { cleanTranscript } from '../core/cleanup';
 import { STYLE_MODES, type StyleMode, type VoiceSample } from '../core/models';
+import { FloatingWidget } from '../core/pip';
 import { SpeechEngine } from '../core/speech';
 import { StorageStore, VOICE_SAMPLES } from '../core/storage';
 import { WaveformCanvas } from './waveform-canvas';
@@ -360,6 +361,15 @@ import { WaveformCanvas } from './waveform-canvas';
               />
             </label>
             <label class="flex cursor-pointer items-center justify-between gap-4 py-2.5 text-sm text-neutral-800">
+              <span>Start fresh on each new dictation (keeps prior turn in History)</span>
+              <input
+                type="checkbox"
+                [checked]="settings().clearOnNewSession"
+                (change)="toggleOption('clearOnNewSession')"
+                class="h-4 w-4 accent-emerald-600"
+              />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-4 py-2.5 text-sm text-neutral-800">
               <span>Push to talk (hold Alt+Space to speak, release to stop)</span>
               <input
                 type="checkbox"
@@ -429,6 +439,7 @@ import { WaveformCanvas } from './waveform-canvas';
 })
 export class DictateView {
   private readonly store = inject(StorageStore);
+  private readonly floating = inject(FloatingWidget);
   readonly speech = inject(SpeechEngine);
 
   readonly rawText = input.required<string>();
@@ -475,6 +486,7 @@ export class DictateView {
       | 'applySelfCorrections'
       | 'autoCopyOnStop'
       | 'autoSaveOnStop'
+      | 'clearOnNewSession'
       | 'pushToTalk'
   ): void {
     const curr = this.settings()[key];
@@ -504,10 +516,11 @@ export class DictateView {
   async copyCleaned(): Promise<void> {
     const text = this.displayCleanedText();
     if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
+    const copied = await this.floating.copyText(text);
+    if (copied) {
+      this.floating.flashCopied();
       this.notify.emit('Copied cleaned text to clipboard');
-    } catch {
+    } else {
       this.notify.emit('Press Ctrl+C to copy your text');
     }
   }

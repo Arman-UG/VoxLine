@@ -63,6 +63,7 @@ export class App {
 
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private holdKeyActive = false;
+  private lastSavedSignature = '';
 
   readonly currentTitle = computed(() => {
     switch (this.activeView()) {
@@ -157,7 +158,7 @@ export class App {
     this.store.updateSettings({ language: select.value });
     if (this.speech.isListening()) {
       this.speech.stop();
-      this.startListening();
+      this.startListening({ keepExisting: true });
     }
     this.showToast(`Language set to ${select.value}`);
   }
@@ -204,12 +205,15 @@ export class App {
   }
 
   async copyCurrentCleaned(): Promise<void> {
-    const text = this.cleanedSnapshot().cleaned;
-    if (!text || typeof navigator === 'undefined' || !navigator.clipboard) return;
-    try {
-      await navigator.clipboard.writeText(text);
+    const cleaned = this.cleanedSnapshot().cleaned;
+    const interim = this.speech.interimText().trim();
+    const text = interim ? (cleaned ? `${cleaned} ${interim}` : interim) : cleaned;
+    if (!text) return;
+    const copied = await this.floating.copyText(text);
+    if (copied) {
+      this.floating.flashCopied();
       this.showToast('Copied cleaned text to clipboard');
-    } catch {
+    } else {
       this.showToast('Press Ctrl+C to copy your text');
     }
   }
@@ -219,12 +223,25 @@ export class App {
       this.speech.stop();
     }
     this.rawText.set('');
+    this.lastSavedSignature = '';
     this.showToast('Transcript cleared');
   }
 
-  private startListening(): void {
-    const lang = this.store.settings().language;
-    this.speech.start(lang, {
+  private startListening(options?: { keepExisting?: boolean }): void {
+    this.speech.flushPendingStop();
+    const s = this.store.settings();
+    const prevRaw = this.rawText();
+    const shouldClear = !options?.keepExisting && s.clearOnNewSession && prevRaw.trim().length > 0;
+
+    if (shouldClear) {
+      if (s.autoSaveOnStop) {
+        this.saveCurrentToHistoryIfNeeded(prevRaw, 1);
+      }
+      this.rawText.set('');
+      this.lastSavedSignature = '';
+    }
+
+    const started = this.speech.start(s.language, {
       onFinalChunk: (chunk) => {
         this.rawText.update((curr) => (curr.trim() ? `${curr.trim()} ${chunk}` : chunk));
       },
@@ -235,6 +252,38 @@ export class App {
         void this.handleStopActions(durationSeconds);
       },
     });
+
+    if (!started && shouldClear) {
+      // Restore the prior transcript if the mic could not start (e.g., permission blocked).
+      this.rawText.set(prevRaw);
+    }
+  }
+
+  private saveCurrentToHistoryIfNeeded(raw: string, durationSeconds: number): boolean {
+    const trimmedRaw = raw.trim();
+    if (!trimmedRaw || trimmedRaw === this.lastSavedSignature) return false;
+    const s = this.store.settings();
+    const res = cleanTranscript(raw, {
+      mode: s.mode,
+      removeFillers: s.removeFillers,
+      removeStutters: s.removeStutters,
+      applyCommands: s.applyCommands,
+      applySelfCorrections: s.applySelfCorrections,
+      autoPunctuate: s.autoPunctuate,
+      dictionary: this.store.dictionary(),
+    });
+    if (!res.cleaned) return false;
+    this.store.addHistoryEntry({
+      rawText: raw,
+      cleanedText: res.cleaned,
+      mode: s.mode,
+      language: s.language,
+      wordCount: res.stats.cleanWordCount,
+      fillersRemoved: res.stats.fillersRemoved,
+      durationSeconds: Math.max(1, durationSeconds),
+    });
+    this.lastSavedSignature = trimmedRaw;
+    return true;
   }
 
   private async handleStopActions(durationSeconds: number): Promise<void> {
@@ -243,32 +292,21 @@ export class App {
     const s = this.store.settings();
     const res = this.cleanedSnapshot();
 
-    if (s.autoSaveOnStop && res.cleaned) {
-      this.store.addHistoryEntry({
-        rawText: raw,
-        cleanedText: res.cleaned,
-        mode: s.mode,
-        language: s.language,
-        wordCount: res.stats.cleanWordCount,
-        fillersRemoved: res.stats.fillersRemoved,
-        durationSeconds: Math.max(1, durationSeconds),
-      });
-    }
+    const saved = s.autoSaveOnStop ? this.saveCurrentToHistoryIfNeeded(raw, durationSeconds) : false;
 
-    if (s.autoCopyOnStop && res.cleaned && typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(res.cleaned);
+    if (s.autoCopyOnStop && res.cleaned) {
+      const copied = await this.floating.copyText(res.cleaned);
+      if (copied) {
+        this.floating.flashCopied();
         this.showToast(
-          s.autoSaveOnStop
+          saved
             ? 'Copied & saved to history'
             : 'Stopped and copied cleaned text'
         );
-      } catch {
-        if (s.autoSaveOnStop) {
-          this.showToast('Saved to history');
-        }
+      } else if (saved) {
+        this.showToast('Saved to history');
       }
-    } else if (s.autoSaveOnStop && res.cleaned) {
+    } else if (saved) {
       this.showToast('Saved to history');
     }
   }

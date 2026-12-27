@@ -16,7 +16,8 @@ const KEYS = {
 export const DEFAULT_SETTINGS: AppSettings = {
   language: 'en-US',
   autoCopyOnStop: true,
-  autoSaveOnStop: false,
+  autoSaveOnStop: true,
+  clearOnNewSession: true,
   pushToTalk: false,
   mode: 'clean',
   removeFillers: true,
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   applyCommands: true,
   applySelfCorrections: true,
   autoPunctuate: true,
+  settingsVersion: 2,
 };
 
 export const STARTER_DICTIONARY: DictionaryRule[] = [
@@ -159,7 +161,15 @@ export class StorageStore {
       const savedSettings = localStorage.getItem(KEYS.settings);
       if (savedSettings) {
         const parsed = JSON.parse(savedSettings) as Partial<AppSettings>;
-        this.settings.set({ ...DEFAULT_SETTINGS, ...parsed });
+        const merged: AppSettings = { ...DEFAULT_SETTINGS, ...parsed };
+        // One-time migration for v1 installs where auto-save defaulted to false.
+        if (!parsed.settingsVersion || parsed.settingsVersion < 2) {
+          merged.autoSaveOnStop = true;
+          merged.clearOnNewSession = true;
+          merged.settingsVersion = 2;
+          this.persist(KEYS.settings, merged);
+        }
+        this.settings.set(merged);
       }
     } catch {
       // ignore corrupted storage

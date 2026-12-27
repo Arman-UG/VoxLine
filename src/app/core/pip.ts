@@ -31,8 +31,8 @@ export interface FloatingWidgetState {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-function createSvgIcon(paths: readonly string[], size = 15): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
+function createSvgIcon(doc: Document, paths: readonly string[], size = 15): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', String(size));
   svg.setAttribute('height', String(size));
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -43,11 +43,32 @@ function createSvgIcon(paths: readonly string[], size = 15): SVGSVGElement {
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
   for (const d of paths) {
-    const p = document.createElementNS(SVG_NS, 'path');
+    const p = doc.createElementNS(SVG_NS, 'path');
     p.setAttribute('d', d);
     svg.appendChild(p);
   }
   return svg;
+}
+
+function fallbackExecCopy(doc: Document, text: string): boolean {
+  try {
+    const area = doc.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.left = '-9999px';
+    area.style.top = '0';
+    area.style.opacity = '0';
+    doc.body.appendChild(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const ok = doc.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -63,6 +84,9 @@ export class FloatingWidget {
   private previewEl: HTMLElement | null = null;
   private copyBtnEl: HTMLButtonElement | null = null;
   private clearBtnEl: HTMLButtonElement | null = null;
+  private copiedTimer: ReturnType<typeof setTimeout> | null = null;
+  private showingCopied = false;
+  private lastState: FloatingWidgetState | null = null;
 
   readonly isPipSupported = signal<boolean>(false);
   readonly isFloatingOpen = signal<boolean>(false);
@@ -130,20 +154,91 @@ export class FloatingWidget {
     this.isFloatingOpen.set(false);
   }
 
+  async copyText(text: string): Promise<boolean> {
+    if (!this.isBrowser || !text) return false;
+
+    // Document PiP holds focus when its Copy button is clicked, so write via the PiP window first.
+    const pipWin = this.pipWindow && !this.pipWindow.closed ? this.pipWindow : null;
+    if (pipWin) {
+      try {
+        if (pipWin.navigator?.clipboard?.writeText) {
+          await pipWin.navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        // try execCommand in PiP window
+      }
+      if (fallbackExecCopy(pipWin.document, text)) {
+        return true;
+      }
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // fall through to legacy textarea copy
+    }
+
+    return fallbackExecCopy(document, text);
+  }
+
+  flashCopied(): void {
+    if (!this.pipWindow || this.pipWindow.closed) return;
+    this.showingCopied = true;
+    if (this.statusDotEl) {
+      this.statusDotEl.style.background = '#34d399';
+      this.statusDotEl.style.boxShadow = '0 0 0 3px rgba(52, 211, 153, 0.25)';
+    }
+    if (this.statusLabelEl) {
+      this.statusLabelEl.textContent = 'Copied!';
+      this.statusLabelEl.style.color = '#34d399';
+    }
+    if (this.copyBtnEl) {
+      this.copyBtnEl.style.borderColor = '#10b981';
+      this.copyBtnEl.style.color = '#34d399';
+      this.copyBtnEl.style.background = 'rgba(16, 185, 129, 0.14)';
+    }
+    if (this.copiedTimer !== null) {
+      clearTimeout(this.copiedTimer);
+    }
+    this.copiedTimer = setTimeout(() => {
+      this.copiedTimer = null;
+      this.showingCopied = false;
+      if (this.statusLabelEl) {
+        this.statusLabelEl.style.color = '#e4e4e7';
+      }
+      if (this.copyBtnEl) {
+        this.copyBtnEl.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+        this.copyBtnEl.style.color = '#d4d4d8';
+        this.copyBtnEl.style.background = 'rgba(255, 255, 255, 0.05)';
+      }
+      if (this.lastState) {
+        this.sync(this.lastState);
+      }
+    }, 1500);
+  }
+
   sync(state: FloatingWidgetState): void {
+    this.lastState = state;
     if (!this.pipWindow || this.pipWindow.closed) return;
 
     const hasText = Boolean(state.cleanedPreview.trim());
 
-    if (this.statusDotEl) {
-      this.statusDotEl.style.background = state.isListening ? '#ef4444' : '#10b981';
-      this.statusDotEl.style.boxShadow = state.isListening
-        ? '0 0 0 3px rgba(239, 68, 68, 0.25)'
-        : 'none';
-    }
+    if (!this.showingCopied) {
+      if (this.statusDotEl) {
+        this.statusDotEl.style.background = state.isListening ? '#ef4444' : '#10b981';
+        this.statusDotEl.style.boxShadow = state.isListening
+          ? '0 0 0 3px rgba(239, 68, 68, 0.25)'
+          : 'none';
+      }
 
-    if (this.statusLabelEl) {
-      this.statusLabelEl.textContent = state.isListening ? 'Listening' : 'Ready';
+      if (this.statusLabelEl) {
+        this.statusLabelEl.textContent = state.isListening ? 'Listening' : 'Ready';
+        this.statusLabelEl.style.color = '#e4e4e7';
+      }
     }
 
     if (this.metaEl) {
@@ -193,6 +288,11 @@ export class FloatingWidget {
   }
 
   private clearRefs(): void {
+    if (this.copiedTimer !== null) {
+      clearTimeout(this.copiedTimer);
+      this.copiedTimer = null;
+    }
+    this.showingCopied = false;
     this.pipWindow = null;
     this.statusDotEl = null;
     this.statusLabelEl = null;
@@ -376,7 +476,7 @@ export class FloatingWidget {
     clearBtn.className = 'icon-btn';
     clearBtn.setAttribute('aria-label', 'Clear text');
     clearBtn.appendChild(
-      createSvgIcon(['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6'], 15)
+      createSvgIcon(doc, ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6'], 15)
     );
     clearBtn.addEventListener('click', () => callbacks.onClear());
     this.clearBtnEl = clearBtn;
@@ -407,6 +507,7 @@ export class FloatingWidget {
     copyBtn.setAttribute('aria-label', 'Copy cleaned text');
     copyBtn.appendChild(
       createSvgIcon(
+        doc,
         [
           'M9 9h10v10H9z',
           'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',

@@ -162,3 +162,10 @@ test('countWords handles punctuation and whitespace accurately', () => {
   assert.equal(countWords('   hello   world  '), 2);
   assert.equal(countWords('one\ntwo\n\nthree'), 3);
 });
+
+test('collapses excessive dot runs emitted after quiet speech pauses', () => {
+  const result = cleanTranscript("it's about 10000+ people........", baseOptions);
+  assert.equal(result.cleaned, "It's about 10000+ people.");
+  const ellipsis = cleanTranscript('wait for it...', baseOptions);
+  assert.equal(ellipsis.cleaned, 'Wait for it...');
+});

@@ -72,7 +72,8 @@ function normalizeWhitespace(text: string): string {
     .replace(/"\s+/g, '"')
     .replace(/\s+"/g, '"')
     .replace(/([,;:]){2,}/g, '$1')
-    .replace(/\.{2}(?!\.)/g, '.')
+    .replace(/\.{4,}/g, '.')
+    .replace(/(?<!\.)\.{2}(?!\.)/g, '.')
     .replace(/^[,\s;:]+/, '')
     .trim();
   return restoreTokens(cleaned, tokens);

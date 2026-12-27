@@ -62,6 +62,10 @@ export class SpeechEngine {
   private wantListening = false;
   private sessionStartedAt = 0;
   private callbacks: SpeechSessionCallbacks | null = null;
+  private pendingInterim = '';
+  private lastCommittedChunk = '';
+  private restartTimerId: ReturnType<typeof setTimeout> | null = null;
+  private stopFlushTimerId: ReturnType<typeof setTimeout> | null = null;
 
   private audioCtx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
@@ -121,12 +125,14 @@ export class SpeechEngine {
       return false;
     }
 
-    if (this.wantListening) {
-      this.stop();
+    if (this.recognition || this.wantListening || this.stopFlushTimerId !== null) {
+      this.forceFinalize();
     }
 
     this.callbacks = callbacks;
     this.wantListening = true;
+    this.pendingInterim = '';
+    this.lastCommittedChunk = '';
     this.interimText.set('');
     this.elapsedSeconds.set(0);
     this.sessionStartedAt = Date.now();
@@ -135,33 +141,37 @@ export class SpeechEngine {
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.lang = language;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 3;
 
     recognition.onstart = () => {
+      if (this.recognition !== recognition) return;
       this.isListening.set(true);
       this.startTimer();
     };
 
     recognition.onresult = (event: SpeechRecognitionEventLike) => {
+      if (this.recognition !== recognition) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        const piece = result[0]?.transcript ?? '';
+        const piece = this.pickBestTranscript(result);
         if (result.isFinal) {
           const trimmed = piece.trim();
           if (trimmed) {
-            this.callbacks?.onFinalChunk(trimmed);
+            this.emitFinalChunk(trimmed);
           }
         } else {
           interim += piece;
         }
       }
       const cleanInterim = interim.trim();
+      this.pendingInterim = cleanInterim;
       this.interimText.set(cleanInterim);
       this.callbacks?.onInterimChange(cleanInterim);
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEventLike) => {
+      if (this.recognition !== recognition) return;
       if (event.error === 'no-speech' || event.error === 'aborted') {
         return;
       }
@@ -187,13 +197,21 @@ export class SpeechEngine {
     };
 
     recognition.onend = () => {
-      // Auto-restart seamlessly if the user has not clicked stop (Chrome times out on pauses)
+      if (this.recognition !== recognition) return;
+      // Commit any trailing interim words before restarting or stopping so quiet pauses don't lose speech.
+      this.flushPendingInterim();
+
       if (this.wantListening) {
-        try {
-          recognition.start();
-        } catch {
-          this.finishSession();
-        }
+        this.clearRestartTimer();
+        this.restartTimerId = setTimeout(() => {
+          this.restartTimerId = null;
+          if (!this.wantListening || this.recognition !== recognition) return;
+          try {
+            recognition.start();
+          } catch {
+            this.finishSession();
+          }
+        }, 60);
       } else {
         this.finishSession();
       }
@@ -205,6 +223,7 @@ export class SpeechEngine {
       recognition.start();
     } catch {
       this.errorMessage.set('Could not start microphone listening. Please try again.');
+      this.recognition = null;
       this.wantListening = false;
       this.isListening.set(false);
       return false;
@@ -216,11 +235,92 @@ export class SpeechEngine {
 
   stop(): void {
     this.wantListening = false;
+    this.clearRestartTimer();
+    const rec = this.recognition;
+    if (!rec) {
+      this.finishSession();
+      return;
+    }
+
+    // Mark inactive immediately in UI while allowing up to 450ms for Chrome to emit the final onresult.
+    this.isListening.set(false);
+    this.stopTimer();
+    this.releaseAudioAnalyser();
+
+    try {
+      rec.stop();
+    } catch {
+      this.finishSession();
+      return;
+    }
+
+    this.clearStopFlushTimer();
+    this.stopFlushTimerId = setTimeout(() => {
+      this.stopFlushTimerId = null;
+      this.finishSession();
+    }, 450);
+  }
+
+  flushPendingStop(): void {
+    if (this.stopFlushTimerId !== null) {
+      this.forceFinalize();
+    }
+  }
+
+  clearError(): void {
+    this.errorMessage.set(null);
+  }
+
+  private pickBestTranscript(result: SpeechRecognitionResultLike): string {
+    const count = result.length ?? 0;
+    if (count === 0) return '';
+    let best = result[0]?.transcript ?? '';
+    let bestConf = Number.isFinite(result[0]?.confidence) ? result[0].confidence : -1;
+    for (let i = 1; i < count; i++) {
+      const alt = result[i];
+      if (!alt || !alt.transcript?.trim()) continue;
+      const conf = Number.isFinite(alt.confidence) ? alt.confidence : -1;
+      if (!best.trim() || conf > bestConf) {
+        best = alt.transcript;
+        bestConf = conf;
+      }
+    }
+    return best;
+  }
+
+  private emitFinalChunk(trimmed: string): void {
+    this.lastCommittedChunk = trimmed;
+    this.pendingInterim = '';
+    this.callbacks?.onFinalChunk(trimmed);
+  }
+
+  private flushPendingInterim(): void {
+    const leftover = this.pendingInterim.trim();
+    if (!leftover) return;
+    this.pendingInterim = '';
+    this.interimText.set('');
+    const normLeft = leftover.toLowerCase();
+    const normLast = this.lastCommittedChunk.toLowerCase();
+    if (normLast && (normLast === normLeft || normLast.endsWith(normLeft))) {
+      return;
+    }
+    this.lastCommittedChunk = leftover;
+    this.callbacks?.onFinalChunk(leftover);
+  }
+
+  private forceFinalize(): void {
+    this.wantListening = false;
+    this.clearRestartTimer();
+    this.clearStopFlushTimer();
     const rec = this.recognition;
     this.recognition = null;
     if (rec) {
+      rec.onstart = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
       try {
-        rec.stop();
+        rec.abort();
       } catch {
         // already stopped
       }
@@ -228,11 +328,20 @@ export class SpeechEngine {
     this.finishSession();
   }
 
-  clearError(): void {
-    this.errorMessage.set(null);
-  }
-
   private finishSession(): void {
+    this.clearRestartTimer();
+    this.clearStopFlushTimer();
+    this.flushPendingInterim();
+
+    const activeRec = this.recognition;
+    this.recognition = null;
+    if (activeRec) {
+      activeRec.onstart = null;
+      activeRec.onresult = null;
+      activeRec.onerror = null;
+      activeRec.onend = null;
+    }
+
     const wasListening = this.isListening() || this.sessionStartedAt > 0;
     const duration =
       this.sessionStartedAt > 0
@@ -243,10 +352,25 @@ export class SpeechEngine {
     this.interimText.set('');
     this.stopTimer();
     this.releaseAudioAnalyser();
-    if (wasListening && this.callbacks?.onStop) {
-      this.callbacks.onStop(duration);
-    }
+    const cbs = this.callbacks;
     this.callbacks = null;
+    if (wasListening && cbs?.onStop) {
+      cbs.onStop(duration);
+    }
+  }
+
+  private clearRestartTimer(): void {
+    if (this.restartTimerId !== null) {
+      clearTimeout(this.restartTimerId);
+      this.restartTimerId = null;
+    }
+  }
+
+  private clearStopFlushTimer(): void {
+    if (this.stopFlushTimerId !== null) {
+      clearTimeout(this.stopFlushTimerId);
+      this.stopFlushTimerId = null;
+    }
   }
 
   private startTimer(): void {
@@ -268,7 +392,18 @@ export class SpeechEngine {
   private async attachAudioAnalyser(): Promise<void> {
     if (!this.isBrowser || !navigator.mediaDevices?.getUserMedia) return;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            autoGainControl: true,
+            noiseSuppression: true,
+            echoCancellation: true,
+          },
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
       if (!this.wantListening) {
         stream.getTracks().forEach((t) => t.stop());
         return;

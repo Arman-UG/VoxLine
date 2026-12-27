@@ -69,6 +69,7 @@ export interface AppSettings {
   language: string;
   autoCopyOnStop: boolean;
   autoSaveOnStop: boolean;
+  clearOnNewSession: boolean;
   pushToTalk: boolean;
   mode: StyleMode;
   removeFillers: boolean;
@@ -76,6 +77,7 @@ export interface AppSettings {
   applyCommands: boolean;
   applySelfCorrections: boolean;
   autoPunctuate: boolean;
+  settingsVersion?: number;
 }
 
 export interface StyleModeMeta {

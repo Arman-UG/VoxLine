@@ -138,7 +138,7 @@
           aria-label="Dictation language"
         >
           @for (lang of languages; track lang.code) {
-            <option [value]="lang.code">{{ lang.label }}</option>
+            <option [value]="lang.code" [selected]="lang.code === store.settings().language">{{ lang.label }}</option>
           }
         </select>
 
@@ -215,7 +215,7 @@
       data-testid="compact-float-bar"
       class="group fixed bottom-3.5 left-1/2 z-40 flex -translate-x-1/2 items-center lg:left-[calc(50%+7.5rem)]"
     >
-      @if (cleanedSnapshot().cleaned) {
+      @if (cleanedSnapshot().cleaned || speech.interimText()) {
         <button
           type="button"
           (click)="copyCurrentCleaned()"
