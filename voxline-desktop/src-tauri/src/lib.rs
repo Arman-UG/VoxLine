@@ -128,15 +128,21 @@ pub fn spawn_model_download(
 
     thread::spawn(move || {
         let app_progress = app.clone();
-        let result = transcribe::download_default_model(&model_path, move |pct| {
-            let status = format!("Status: Downloading speech model ({pct}%)…");
-            let tooltip = format!("VoxLine Desktop — Downloading model ({pct}%)");
+        let result = transcribe::download_default_model(&model_path, move |pct_opt, mb| {
+            let (status, tooltip, pill) = match pct_opt {
+                Some(pct) => (
+                    format!("Status: Downloading speech model ({pct}%)…"),
+                    format!("VoxLine Desktop — Downloading model ({pct}%)"),
+                    format!("Downloading model {pct}%"),
+                ),
+                None => (
+                    format!("Status: Downloading speech model ({mb} MB)…"),
+                    format!("VoxLine Desktop — Downloading model ({mb} MB)"),
+                    format!("Downloading {mb} MB…"),
+                ),
+            };
             update_tray_status(&app_progress, &status, &tooltip);
-            indicator::show_state(
-                &app_progress,
-                IndicatorKind::Processing,
-                format!("Downloading model {pct}%"),
-            );
+            indicator::show_state(&app_progress, IndicatorKind::Processing, pill);
         });
 
         dl_state.finish();
@@ -148,8 +154,8 @@ pub fn spawn_model_download(
                     "Status: Ready (Hold Ctrl+Shift+Space)",
                     "VoxLine Desktop — Hold Ctrl+Shift+Space",
                 );
-                indicator::show_state(&app, IndicatorKind::Listening, "Ready — hold hotkey");
-                thread::sleep(Duration::from_millis(1800));
+                indicator::show_state(&app, IndicatorKind::Listening, "Ready — Ctrl+Shift+Space");
+                thread::sleep(Duration::from_millis(3200));
                 if app.state::<SessionState>().is_idle() {
                     indicator::hide(&app);
                 }
@@ -162,11 +168,26 @@ pub fn spawn_model_download(
                     "VoxLine Desktop — Model download failed",
                 );
                 indicator::show_state(&app, IndicatorKind::Error, "Model download failed");
-                thread::sleep(Duration::from_millis(2600));
+                thread::sleep(Duration::from_millis(3500));
                 if app.state::<SessionState>().is_idle() {
                     indicator::hide(&app);
                 }
             }
+        }
+    });
+}
+
+fn flash_ready_pill(app: AppHandle) {
+    thread::spawn(move || {
+        let state = app.state::<SessionState>();
+        if !state.is_idle() {
+            return;
+        }
+        let next_id = state.current_next_id();
+        indicator::show_state(&app, IndicatorKind::Listening, "Ready — Ctrl+Shift+Space");
+        thread::sleep(Duration::from_millis(2400));
+        if state.is_idle() && state.current_next_id() == next_id {
+            indicator::hide(&app);
         }
     });
 }
@@ -290,6 +311,9 @@ pub fn run() {
                     Arc::clone(&dl_state),
                     model_path.clone(),
                 );
+            } else {
+                // Show a brief non-focus confirmation so users know VoxLine is running.
+                flash_ready_pill(app.handle().clone());
             }
 
             tracing::info!(

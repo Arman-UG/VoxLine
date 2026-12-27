@@ -81,7 +81,7 @@ impl ModelDownloadState {
 /// on first run so users never need PowerShell or manual downloads.
 pub fn download_default_model<F>(dest: &PathBuf, mut on_progress: F) -> Result<(), String>
 where
-    F: FnMut(u8),
+    F: FnMut(Option<u8>, u64),
 {
     if let Some(parent) = dest.parent() {
         fs::create_dir_all(parent)
@@ -93,7 +93,13 @@ where
 
     tracing::info!(url = DEFAULT_MODEL_URL, dest = %dest.display(), "Starting automatic Whisper model download");
 
-    let response = ureq::get(DEFAULT_MODEL_URL)
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(std::time::Duration::from_secs(20))
+        .timeout_read(std::time::Duration::from_secs(60))
+        .build();
+
+    let response = agent
+        .get(DEFAULT_MODEL_URL)
         .call()
         .map_err(|err| format!("Model download request failed: {}", err))?;
 
@@ -109,6 +115,7 @@ where
     let mut buf = [0u8; 64 * 1024];
     let mut downloaded: u64 = 0;
     let mut last_pct: u8 = 0;
+    let mut last_mb_bucket: u64 = 0;
 
     loop {
         match reader.read(&mut buf) {
@@ -119,12 +126,16 @@ where
                     return Err(format!("Failed writing model data: {}", err));
                 }
                 downloaded += n as u64;
+                let mb = downloaded / (1024 * 1024);
                 if total_bytes > 0 {
                     let pct = ((downloaded * 100) / total_bytes).min(100) as u8;
                     if pct >= last_pct.saturating_add(5) || pct == 100 {
                         last_pct = pct;
-                        on_progress(pct);
+                        on_progress(Some(pct), mb);
                     }
+                } else if mb >= last_mb_bucket + 5 {
+                    last_mb_bucket = mb;
+                    on_progress(None, mb);
                 }
             }
             Err(err) => {
